@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows-10-SDK-Ziel: SkiaSharp.Views.WPF (LiveCharts2) gibt es für .NET nur so, sonst fällt NuGet auf .NET Framework zurück. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>MoneyPenny</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Erzeugt mit: dotnet run build/branding/generate-icon.cs -->
+    <ApplicationIcon>Assets\MoneyPenny.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\MoneyPenny.ico" />
+    <Resource Include="Assets\MoneyPenny.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="WPF-UI" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MoneyPenny.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MoneyPenny.Application\MoneyPenny.Application.csproj" />
+    <ProjectReference Include="..\MoneyPenny.Data\MoneyPenny.Data.csproj" />
+    <ProjectReference Include="..\MoneyPenny.Import\MoneyPenny.Import.csproj" />
+    <ProjectReference Include="..\MoneyPenny.Platform\MoneyPenny.Platform.csproj" />
+  </ItemGroup>
+
+</Project>

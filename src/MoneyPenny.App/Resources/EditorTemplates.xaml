@@ -1,0 +1,1689 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:MoneyPenny.App.Controls"
+    xmlns:ed="clr-namespace:MoneyPenny.App.ViewModels.Editors"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+
+    <sys:Boolean x:Key="True">True</sys:Boolean>
+    <sys:Boolean x:Key="False">False</sys:Boolean>
+
+    <!--  Tag-Eingabe mit Vorschlägen; gemeinsam für Einzel- und Mehrfach-Buchungsdialog (DataContext braucht TagsText, TagSuggestions, AddTagCommand)  -->
+    <DataTemplate x:Key="TagEditorBlock">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Tags (mit Komma getrennt)" />
+            <ui:TextBox PlaceholderText="z. B. Urlaub 2026" Text="{Binding TagsText, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Freie Schlagwörter, mit Komma getrennt, z. B. „Urlaub 2026, Auto“. Tags lassen sich unabhängig von der Kategorie filtern." />
+            <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding TagSuggestions}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ui:Button Margin="0,0,6,6" Padding="10,2" Appearance="Secondary" FontSize="12"
+                                   Command="{Binding DataContext.AddTagCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                   CommandParameter="{Binding}" Content="{Binding}" ToolTip="Vorhandenen Tag hinzufügen" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Konto =====  -->
+    <DataTemplate DataType="{x:Type ed:AccountEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox PlaceholderText="z. B. Girokonto" ToolTip="Anzeigename des Kontos in Listen, Filtern und Auswertungen." Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Kontotyp" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"
+                              ToolTip="Art des Kontos, z. B. Girokonto, Tagesgeld, Festgeld, Kreditkarte oder Kredit. Bestimmt, ob Zinssatz und Fälligkeit abgefragt werden und ob der Saldo als Schuld zählt." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Bank" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Banks}" SelectedItem="{Binding SelectedBank}"
+                              ToolTip="Bank, bei der das Konto geführt wird – für Gruppierung und Anzeige." />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="IBAN (optional)" />
+            <ui:TextBox PlaceholderText="DE00 0000 0000 0000 0000 00" ToolTip="IBAN des Kontos, mit oder ohne Leerzeichen. Wird auf Gültigkeit geprüft und beim CSV-Import zur Kontoerkennung genutzt." Text="{Binding Iban, UpdateSourceTrigger=PropertyChanged}" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Anfangssaldo" />
+                    <ui:TextBox Text="{Binding OpeningBalanceText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Kontostand zu Beginn des Anfangsdatums in €, z. B. 1.234,56. Bei Krediten die offene Restschuld negativ. Alle späteren Buchungen werden darauf gerechnet." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Anfangsdatum" />
+                    <DatePicker SelectedDate="{Binding OpeningDate}" ToolTip="Tag, ab dem MoneyPenny den Saldo berechnet. Buchungen davor zählen nicht zum Kontostand." />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Währung" />
+                    <ui:TextBox CharacterCasing="Upper" MaxLength="3" Text="{Binding Currency, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Währungscode mit drei Buchstaben (ISO 4217), z. B. EUR." />
+                </StackPanel>
+            </Grid>
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" Text="{Binding OpeningBalanceHint}" TextWrapping="Wrap" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel Visibility="{Binding ShowInterest, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Zinssatz p. a. in %" />
+                    <ui:TextBox PlaceholderText="z. B. 2,75" Text="{Binding InterestRateText, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Nominaler Zinssatz pro Jahr in Prozent, z. B. 2,75. Leer lassen, wenn unbekannt." />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Visibility="{Binding ShowMaturity, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Fällig am" />
+                    <DatePicker SelectedDate="{Binding MaturityDate}" ToolTip="Ende der Laufzeit, z. B. bei Festgeld, Bausparvertrag oder Kredit." />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Farbe" />
+            <ListBox ItemsSource="{Binding Colors}" SelectedItem="{Binding SelectedColor}" Style="{StaticResource ColorPicker}"
+                     ToolTip="Farbe des Kontos in Listen und Diagrammen." />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Notizen" />
+            <ui:TextBox MinHeight="60" AcceptsReturn="True" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
+                        ToolTip="Eigene Hinweise zum Konto, z. B. Vertragsnummer oder Konditionen. Mehrzeilig." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Bank =====  -->
+    <DataTemplate DataType="{x:Type ed:BankEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox PlaceholderText="z. B. ING" ToolTip="Name der Bank, wie er in Listen erscheint." Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="BIC (optional)" />
+            <ui:TextBox CharacterCasing="Upper" MaxLength="11" Text="{Binding Bic, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="BIC (SWIFT-Code) der Bank, 8 oder 11 Zeichen, z. B. INGDDEFFXXX." />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Farbe" />
+            <ListBox ItemsSource="{Binding Colors}" SelectedItem="{Binding SelectedColor}" Style="{StaticResource ColorPicker}"
+                     ToolTip="Farbe der Bank in Listen." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Website eines Empfängers =====  -->
+    <DataTemplate DataType="{x:Type ed:CounterpartyLinkEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Empfänger" />
+            <TextBlock Text="{Binding Counterparty}" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Webadresse" />
+            <ui:TextBox PlaceholderText="z. B. https://www.beispiel.de/konto/bestellungen"
+                        ToolTip="Seite, auf der du dich anmeldest und deine Bestellungen siehst. Leer lassen, um die gespeicherte Adresse zu entfernen."
+                        Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Margin="0,8,0,0" Opacity="0.7" TextWrapping="Wrap"
+                       Text="Gilt für alle Buchungen mit diesem Empfänger. Es werden keine Zugangsdaten gespeichert." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Buchung =====  -->
+    <DataTemplate DataType="{x:Type ed:TransactionEditorViewModel}">
+        <StackPanel>
+            <DockPanel Margin="0,14,0,0">
+                <ui:ToggleSwitch Content="_Vorgemerkt" DockPanel.Dock="Right" IsChecked="{Binding IsPending}"
+                                 Visibility="{Binding CanChangePending, Converter={StaticResource BoolToVisibility}}"
+                                 ToolTip="Steht fest, ist aber von der Bank noch nicht gebucht – z. B. eine Kartenzahlung von heute. Zählt im Kontostand „inkl. Vormerkungen“ und in Auswertungen. Beim nächsten Import bucht die passende Bankzeile diese Buchung; Kategorie, Aufteilung, Notiz und Tags bleiben. Ausschalten, wenn sie nie in einem Kontoauszug auftaucht (z. B. Barzahlung)." />
+                <StackPanel IsEnabled="{Binding CanEditAmountAndSplits}" Orientation="Horizontal">
+                    <RadioButton Margin="0,0,24,0" Content="A_usgabe" GroupName="Direction" IsChecked="{Binding IsExpense}"
+                                 ToolTip="Geld fließt ab – der Betrag wird negativ gebucht." />
+                    <RadioButton Content="_Einnahme" GroupName="Direction" IsChecked="{Binding IsExpense, Converter={StaticResource InverseBool}}"
+                                 ToolTip="Geld kommt herein – der Betrag wird positiv gebucht." />
+                </StackPanel>
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.4*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Konto" />
+                    <ComboBox DisplayMemberPath="Name" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}"
+                              ToolTip="Konto, auf dem die Buchung steht." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Datum" />
+                    <DatePicker SelectedDate="{Binding BookingDate}" ToolTip="Buchungsdatum laut Kontoauszug – bestimmt, in welchen Monat die Buchung in Auswertungen fällt." />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Betrag in €" />
+                    <ui:TextBox controls:InitialFocus.IsInitial="True" FontSize="16" FontWeight="SemiBold" IsEnabled="{Binding CanEditAmountAndSplits}" PlaceholderText="0,00"
+                                Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Betrag ohne Vorzeichen, z. B. 49,90. Ob Ausgabe oder Einnahme, legt die Auswahl oben fest." />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Empfänger / Auftraggeber" />
+            <ui:TextBox Text="{Binding Counterparty, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Name des Zahlungsempfängers bzw. Auftraggebers. Regeln und Suche werten dieses Feld aus." />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Verwendungszweck" />
+            <ui:TextBox MinHeight="54" AcceptsReturn="True" Text="{Binding Purpose, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
+                        ToolTip="Verwendungszweck laut Bank. Regeln und Suche werten dieses Feld aus." />
+
+            <Border Margin="0,14,0,0" Padding="12,8" Style="{StaticResource Card}" Visibility="{Binding HasReceipt, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <ui:Button Margin="8,0,0,0" Appearance="Secondary" Command="{Binding UnlinkReceiptCommand}" Content="Bon _lösen" DockPanel.Dock="Right"
+                               ToolTip="Verknüpfung aufheben. Der Bon bleibt mit Artikeln und Preisen erhalten, die Aufteilung dieser Buchung auch – sie lässt sich danach wieder frei bearbeiten." />
+                    <ui:Button Appearance="Secondary" Command="{Binding ShowReceiptCommand}" Content="_Bon anzeigen" DockPanel.Dock="Right"
+                               ToolTip="Bon mit Bild öffnen. Änderungen an Positionen und Kategorien teilen diese Buchung neu auf." />
+                    <ui:SymbolIcon Margin="0,0,10,0" DockPanel.Dock="Left" Symbol="Receipt24" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ReceiptText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ReceiptText}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Betrag und Aufteilung kommen aus dem Bon – dort ändern." />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <DockPanel Margin="0,14,0,6">
+                <ui:ToggleSwitch Content="Au_fteilen" DockPanel.Dock="Right" IsChecked="{Binding IsSplit}" IsEnabled="{Binding CanEditAmountAndSplits}"
+                                 ToolTip="Buchung auf mehrere Kategorien verteilen, z. B. einen Einkauf mit Lebensmitteln und Drogerieartikeln. Die Teilbeträge müssen zusammen den Gesamtbetrag ergeben." />
+                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Kategorie" />
+            </DockPanel>
+            <controls:CategoryPicker IsEnabled="{Binding CanEditAmountAndSplits}" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
+                      Visibility="{Binding IsSplit, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+
+            <Border Margin="0,8,0,0" Padding="12,8" Style="{StaticResource Card}" Visibility="{Binding HasSuggestion, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding SuggestionText}" TextWrapping="Wrap"
+                               ToolTip="Aus deinen bereits kategorisierten Buchungen gelernt – es wird nichts automatisch gesetzt." />
+                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                        <ui:Button Appearance="Secondary" Command="{Binding AcceptSuggestionCommand}" Content="_Übernehmen"
+                                   ToolTip="Setzt die vorgeschlagene Kategorie in diesem Dialog. Gespeichert wird erst mit „Speichern“." />
+                        <ui:Button Margin="8,0,0,0" Appearance="Secondary" Command="{Binding CreateRuleFromSuggestionCommand}" Content="Als _Regel anlegen"
+                                   ToolTip="Öffnet den Regel-Editor mit dieser Gegenseite und Kategorie. Die Regel ordnet künftige und vorhandene unkategorisierte Buchungen automatisch zu." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Padding="12" Style="{StaticResource Card}" Visibility="{Binding IsSplit, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel IsEnabled="{Binding CanEditAmountAndSplits}">
+                    <ItemsControl ItemsSource="{Binding SplitLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBox PlaceholderText="0,00" Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                                ToolTip="Teilbetrag in € ohne Vorzeichen." />
+                                    <controls:CategoryPicker Grid.Column="2" ItemsSource="{Binding DataContext.Categories, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                             SelectedItem="{Binding SelectedCategory}" />
+                                    <ui:TextBox Grid.Column="4" PlaceholderText="Notiz" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
+                                                ToolTip="Optionale Notiz zu diesem Teilbetrag." />
+                                    <ui:Button Grid.Column="5" Margin="4,0,0,0" Appearance="Transparent"
+                                               Command="{Binding DataContext.RemoveSplitLineCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                               CommandParameter="{Binding}" ToolTip="Zeile entfernen">
+                                        <ui:Button.Icon>
+                                            <ui:SymbolIcon Symbol="Dismiss24" />
+                                        </ui:Button.Icon>
+                                    </ui:Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <DockPanel>
+                        <ui:Button Appearance="Secondary" Command="{Binding AddSplitLineCommand}" Content="_Zeile hinzufügen"
+                                   ToolTip="Weitere Aufteilungszeile – vorbelegt mit dem noch nicht verteilten Betrag.">
+                            <ui:Button.Icon>
+                                <ui:SymbolIcon Symbol="Add24" />
+                            </ui:Button.Icon>
+                        </ui:Button>
+                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                            <TextBlock Margin="0,0,6,0" Style="{StaticResource Caption}" Text="Noch zu verteilen:" />
+                            <TextBlock Style="{StaticResource BalanceText}" Tag="{Binding RemainingAmount}"
+                                       Text="{Binding RemainingAmount, Converter={StaticResource Money}}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource TagEditorBlock}" IsTabStop="False" />
+
+            <CheckBox Margin="0,10,0,0" Content="Re_geln anwenden, wenn keine Kategorie gewählt ist" IsChecked="{Binding ApplyRules}"
+                      ToolTip="Ist keine Kategorie gewählt, ordnen die Kategorieregeln die Buchung beim Speichern automatisch zu."
+                      Visibility="{Binding IsNew, Converter={StaticResource BoolToVisibility}}" />
+
+            <Expander Margin="0,14,0,0" Header="Weitere Angaben">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource FormLabel}" Text="Wertstellung" />
+                            <DatePicker SelectedDate="{Binding ValueDate}" ToolTip="Wertstellung (Valuta): Tag, an dem der Betrag zinswirksam gutgeschrieben bzw. belastet wird. Optional." />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource FormLabel}" Text="Buchungstext" />
+                            <ui:TextBox PlaceholderText="z. B. Lastschrift" Text="{Binding BookingText, UpdateSourceTrigger=PropertyChanged}"
+                                        ToolTip="Buchungsart laut Bank, z. B. Lastschrift, Gutschrift oder Kartenzahlung. Regeln können danach filtern." />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="IBAN der Gegenseite" />
+                    <ui:TextBox Text="{Binding CounterpartyIban, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="IBAN des Empfängers bzw. Auftraggebers. Regeln können danach filtern." />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Notizen" />
+                    <ui:TextBox MinHeight="54" AcceptsReturn="True" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
+                                ToolTip="Eigene Notiz zur Buchung, mehrzeilig." />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Mehrere Buchungen =====  -->
+    <DataTemplate DataType="{x:Type ed:TransactionBulkEditorViewModel}">
+        <StackPanel>
+            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="{Binding Header}" />
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Betrag, Datum, Konto, Empfänger, Verwendungszweck und die übrigen Angaben gelten je Buchung und werden hier nicht geändert. Nur angefasste Felder werden übernommen." />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Kategorie" />
+            <controls:CategoryPicker IsEnabled="{Binding CanChangeCategory}" ItemsSource="{Binding Categories}"
+                                     PlaceholderText="{Binding CategoryPlaceholder}" SelectedItem="{Binding SelectedCategory}" />
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" Text="{Binding CategoryNotice}" TextWrapping="Wrap"
+                       Visibility="{Binding CategoryNotice, Converter={StaticResource HasValueToVisibility}}" />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Notiz" />
+            <ui:TextBox MinHeight="54" AcceptsReturn="True" PlaceholderText="{Binding NotesPlaceholder}" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                        TextWrapping="Wrap" ToolTip="Ersetzt die Notiz aller markierten Buchungen. Ein leeres Feld löscht sie. Bleibt das Feld unberührt, ändert sich keine Notiz." />
+
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource TagEditorBlock}" IsTabStop="False" />
+            <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}" Text="{Binding TagsHint}" TextWrapping="Wrap" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Umbuchung =====  -->
+    <DataTemplate DataType="{x:Type ed:TransferEditorViewModel}">
+        <StackPanel>
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Umbuchungen zwischen eigenen Konten zählen weder als Einnahme noch als Ausgabe." />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Von Konto" />
+                    <ComboBox ItemTemplate="{StaticResource AccountOptionTemplate}" ItemsSource="{Binding Accounts}" SelectedItem="{Binding FromAccount}"
+                              ToolTip="Eigenes Konto, von dem das Geld abgeht." />
+                </StackPanel>
+                <ui:Button Grid.Column="1" Margin="8,0,8,4" VerticalAlignment="Bottom" Appearance="Transparent" Command="{Binding SwapCommand}"
+                           ToolTip="Richtung tauschen">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="ArrowSwap24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Nach Konto" />
+                    <ComboBox ItemTemplate="{StaticResource AccountOptionTemplate}" ItemsSource="{Binding Accounts}" SelectedItem="{Binding ToAccount}"
+                              ToolTip="Eigenes Konto, auf dem das Geld ankommt." />
+                </StackPanel>
+            </Grid>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Datum" />
+                    <DatePicker SelectedDate="{Binding Date}" ToolTip="Buchungsdatum der Umbuchung auf beiden Konten." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Betrag in €" />
+                    <ui:TextBox controls:InitialFocus.IsInitial="True" FontSize="16" FontWeight="SemiBold" PlaceholderText="0,00"
+                                Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Umgebuchter Betrag in € ohne Vorzeichen." />
+                </StackPanel>
+            </Grid>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Verwendungszweck" />
+            <ui:TextBox Text="{Binding Purpose, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optionaler Verwendungszweck der Umbuchung." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Saldenabgleich =====  -->
+    <DataTemplate DataType="{x:Type ed:CheckpointEditorViewModel}">
+        <StackPanel>
+            <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="Saldo laut MoneyPenny" />
+                        <TextBlock HorizontalAlignment="Right" FontSize="20" FontWeight="SemiBold" Style="{StaticResource BalanceText}"
+                                   Tag="{Binding CurrentBalance}" Text="{Binding CurrentBalance, Converter={StaticResource Money}}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding AccountName}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Trage den Kontostand aus deinem Kontoauszug ein." TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Datum des Auszugs" />
+                    <DatePicker SelectedDate="{Binding Date}" ToolTip="Datum des Kontoauszugs, dessen Kontostand du einträgst." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Kontostand laut Auszug" />
+                    <ui:TextBox FontSize="16" FontWeight="SemiBold" Text="{Binding StatementBalanceText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Kontostand laut Auszug in €, negativ mit Minus. Die Differenz zum berechneten Saldo deutet auf fehlende oder doppelte Buchungen hin." />
+                </StackPanel>
+            </Grid>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Notiz (optional)" />
+            <ui:TextBox PlaceholderText="z. B. Kontoauszug 11/2026" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Optionaler Hinweis zum Abgleich, z. B. Nummer des Auszugs." />
+
+            <TextBlock Margin="0,20,0,8" FontWeight="SemiBold" Text="Bisherige Abgleiche"
+                       Visibility="{Binding History.Count, Converter={StaticResource HasValueToVisibility}}" />
+            <ItemsControl ItemsSource="{Binding History}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,6" Padding="12,8" Style="{StaticResource Card}">
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Appearance="Transparent"
+                                           Command="{Binding DataContext.DeleteCheckpointCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                           CommandParameter="{Binding}" ToolTip="Abgleich löschen">
+                                    <ui:Button.Icon>
+                                        <ui:SymbolIcon Symbol="Delete24" />
+                                    </ui:Button.Icon>
+                                </ui:Button>
+                                <ui:SymbolIcon x:Name="StateIcon" Margin="0,0,12,0" FontSize="20" Symbol="Warning24"
+                                               Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                <StackPanel>
+                                    <TextBlock>
+                                        <Run Text="{Binding Date, StringFormat={}{0:dd.MM.yyyy}, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text="  Auszug " /><Run Text="{Binding StatementBalance, Converter={StaticResource Money}, Mode=OneWay}" />
+                                        <Run Text=" · berechnet " /><Run Text="{Binding CalculatedBalance, Converter={StaticResource Money}, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock x:Name="DiffText" Style="{StaticResource Caption}">
+                                        <Run Text="Differenz " /><Run Text="{Binding Difference, Converter={StaticResource SignedMoney}, Mode=OneWay}" />
+                                        <Run Text="{Binding Note, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsBalanced}" Value="True">
+                                <Setter TargetName="StateIcon" Property="Symbol" Value="CheckmarkCircle24" />
+                                <Setter TargetName="StateIcon" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Regel =====  -->
+    <DataTemplate DataType="{x:Type ed:RuleEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox PlaceholderText="z. B. Stadtwerke → Strom" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Name der Regel in der Regelliste." />
+
+            <TextBlock Margin="0,18,0,8" FontSize="15" FontWeight="SemiBold" Text="Wenn alle Bedingungen zutreffen …" />
+            <ItemsControl ItemsSource="{Binding Conditions}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="215" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="135" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Source={x:Static ed:RuleConditionViewModel.Fields}}"
+                                      SelectedItem="{Binding SelectedField}"
+                                      ToolTip="Geprüftes Feld der Buchung: Empfänger/Auftraggeber, Verwendungszweck, Buchungstext, IBAN Gegenseite oder Betrag." />
+                            <ComboBox Grid.Column="2" DisplayMemberPath="Label" ItemsSource="{Binding Operators}" SelectedItem="{Binding SelectedOperator}"
+                                      ToolTip="Art des Vergleichs. Texte: enthält, ist gleich, beginnt/endet mit, passt zu Regex. Beträge: mindestens, höchstens, zwischen." />
+                            <ui:TextBox Grid.Column="4" PlaceholderText="Suchtext" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                        ToolTip="Gesuchter Text, Groß-/Kleinschreibung egal. Bei „passt zu Regex“ ein regulärer Ausdruck, z. B. ^REWE|^EDEKA."
+                                        Visibility="{Binding IsAmount, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                            <Grid Grid.Column="4" Visibility="{Binding IsAmount, Converter={StaticResource BoolToVisibility}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBox PlaceholderText="-100,00" Text="{Binding AmountFromText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                            ToolTip="Betrag in € mit Vorzeichen, Ausgaben negativ. Bei „zwischen“ die untere Grenze, z. B. -100,00." />
+                                <TextBlock Grid.Column="1" Margin="6,0" VerticalAlignment="Center" Text="und"
+                                           Visibility="{Binding IsBetween, Converter={StaticResource BoolToVisibility}}" />
+                                <ui:TextBox Grid.Column="2" Width="100" PlaceholderText="-50,00" Text="{Binding AmountToText, UpdateSourceTrigger=PropertyChanged}"
+                                            ToolTip="Obere Grenze in € mit Vorzeichen, z. B. -50,00."
+                                            TextAlignment="Right" Visibility="{Binding IsBetween, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
+                            <ui:Button Grid.Column="5" Margin="4,0,0,0" Appearance="Transparent"
+                                       Command="{Binding DataContext.RemoveConditionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                       CommandParameter="{Binding}" ToolTip="Bedingung entfernen">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon Symbol="Dismiss24" />
+                                </ui:Button.Icon>
+                            </ui:Button>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel>
+                <ui:Button Appearance="Secondary" Command="{Binding AddConditionCommand}" Content="_Bedingung hinzufügen"
+                           ToolTip="Weitere Bedingung – eine Buchung passt nur, wenn alle Bedingungen zutreffen.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Add24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                           Text="Beträge mit Vorzeichen: Ausgaben sind negativ." />
+            </DockPanel>
+
+            <TextBlock Margin="0,18,0,0" FontSize="15" FontWeight="SemiBold" Text="… dann diese Kategorie zuordnen" />
+            <controls:CategoryPicker Margin="0,8,0,0" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Gilt für" />
+                    <ComboBox DisplayMemberPath="Name" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}"
+                              ToolTip="Konto, auf das die Regel beschränkt ist. „Alle Konten“ gilt für jede Buchung." />
+                </StackPanel>
+                <ui:ToggleSwitch Grid.Column="2" Margin="0,0,0,6" VerticalAlignment="Bottom" Content="A_ktiv" IsChecked="{Binding IsActive}"
+                                 ToolTip="Inaktive Regeln bleiben gespeichert, werden aber nicht angewendet." />
+            </Grid>
+
+            <DockPanel Margin="0,18,0,0">
+                <ui:Button Appearance="Secondary" Command="{Binding TestCommand}" Content="_Treffer prüfen"
+                           ToolTip="Zählt die vorhandenen Buchungen, auf die die Bedingungen passen – ohne etwas zu ändern.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Search24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding MatchInfo}" TextWrapping="Wrap" />
+            </DockPanel>
+            <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Beim Speichern wird die Regel auf alle Buchungen ohne Kategorie angewendet. Bereits kategorisierte Buchungen bleiben unverändert." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Importprofil =====  -->
+    <DataTemplate x:Key="ColumnMappingRow" DataType="{x:Type ed:ColumnMappingViewModel}">
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding DataContext.Columns, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                      SelectedItem="{Binding Selected}" ToolTip="Spalte der CSV-Datei, aus der dieses Feld gelesen wird." />
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type ed:ImportProfileEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox PlaceholderText="z. B. DKB Kreditkarte" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Name des Profils – erscheint bei der Profilauswahl auf der Importseite." />
+
+            <TextBlock Margin="0,20,0,4" FontSize="15" FontWeight="SemiBold" Text="Dateiformat" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Zeichensatz" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Encodings}" SelectedItem="{Binding SelectedEncoding}"
+                              ToolTip="Zeichensatz der Datei. „Automatisch erkennen“ passt meist. Bei kaputten Umlauten UTF-8 oder Windows-1252 (ANSI) wählen." />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Kopfzeile beginnt mit (optional)" />
+                    <ui:TextBox PlaceholderText="z. B. Buchung;" Text="{Binding HeaderMarker, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Anfang der Zeile mit den Spaltennamen, z. B. „Buchung;“. Alle Zeilen davor (Kontoinfos) werden übersprungen. Leer = feste Anzahl Zeilen überspringen." />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Datumsformat" />
+                    <ComboBox IsEditable="True" ItemsSource="{Binding DateFormats}" Text="{Binding DateFormat, UpdateSourceTrigger=PropertyChanged}"
+                              ToolTip="Schreibweise der Datumsangaben: dd = Tag, MM = Monat, yy/yyyy = Jahr. Beispiel: dd.MM.yyyy für 31.12.2026. Eigene Formate können eingetippt werden." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Trennzeichen" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Delimiters}" SelectedItem="{Binding SelectedDelimiter}"
+                              ToolTip="Zeichen zwischen den Spalten – bei deutschen Banken meist Semikolon." />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="… sonst Zeilen überspringen" />
+                    <ui:TextBox Text="{Binding SkipLinesText, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Anzahl Zeilen vor der Kopfzeile, die übersprungen werden (0 = Kopfzeile ist die erste Zeile). Gilt nur, wenn kein Kopfzeilen-Anfang angegeben ist." />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Dezimaltrennzeichen" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding DecimalSeparators}" SelectedItem="{Binding SelectedDecimalSeparator}"
+                              ToolTip="Wie Beträge in der Datei geschrieben sind: Komma (1.234,56) oder Punkt (1,234.56)." />
+                </StackPanel>
+            </Grid>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Infozeile mit der IBAN (optional, für die Kontoerkennung)" />
+            <ui:TextBox PlaceholderText="z. B. IBAN" Text="{Binding IbanPreambleKey, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Beschriftung der Infozeile über der Tabelle, hinter der die IBAN steht, z. B. „IBAN“. Damit wählt der Import das passende Konto automatisch." />
+
+            <DockPanel Margin="0,22,0,8">
+                <ui:Button Appearance="Secondary" Command="{Binding RefreshColumnsCommand}" Content="Spalten _neu einlesen" DockPanel.Dock="Right"
+                           ToolTip="Spaltennamen aus der geladenen Datei erneut lesen, z. B. nach Änderung von Trennzeichen oder Kopfzeile."
+                           Visibility="{Binding HasSample, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Text="Spaltenzuordnung" />
+            </DockPanel>
+            <TextBlock Margin="0,0,0,10" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Ohne geöffnete Datei werden die Spalten nur nummeriert. Tipp: erst die Datei auf der Importseite laden, dann das Profil anlegen." />
+            <ItemsControl ItemTemplate="{StaticResource ColumnMappingRow}" ItemsSource="{Binding TextMappings}" />
+
+            <Grid Margin="0,6,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" Text="Betragsspalten" />
+                <ComboBox Grid.Column="1" DisplayMemberPath="Label" ItemsSource="{Binding AmountModes}" SelectedItem="{Binding SelectedAmountMode}"
+                      ToolTip="Eine Betragsspalte mit Vorzeichen oder getrennte Spalten für Soll (Ausgaben) und Haben (Einnahmen)." />
+            </Grid>
+            <ContentControl Content="{Binding Amount}" ContentTemplate="{StaticResource ColumnMappingRow}"
+                            Visibility="{Binding IsDebitCredit, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+            <StackPanel Visibility="{Binding IsDebitCredit, Converter={StaticResource BoolToVisibility}}">
+                <ContentControl Content="{Binding Debit}" ContentTemplate="{StaticResource ColumnMappingRow}" />
+                <ContentControl Content="{Binding Credit}" ContentTemplate="{StaticResource ColumnMappingRow}" />
+            </StackPanel>
+            <CheckBox Margin="0,6,0,0" Content="_Vorzeichen umdrehen (Ausgaben stehen in der Datei positiv)" IsChecked="{Binding InvertAmount}"
+                      ToolTip="Für Dateien, in denen Ausgaben positiv stehen, z. B. manche Kreditkarten-Exporte: Alle Beträge werden beim Import umgedreht." />
+
+            <DockPanel Margin="0,18,0,0" Visibility="{Binding HasSample, Converter={StaticResource BoolToVisibility}}">
+                <ui:Button VerticalAlignment="Top" Appearance="Secondary" Command="{Binding TestCommand}" Content="_Probelauf" DockPanel.Dock="Left"
+                           ToolTip="Liest die geladene Datei mit diesen Einstellungen probeweise ein und zeigt das Ergebnis. Es wird nichts importiert.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Search24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding TestResult}" TextWrapping="Wrap" />
+            </DockPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Umlaute reparieren =====  -->
+    <DataTemplate DataType="{x:Type ed:UmlautRepairViewModel}">
+        <StackPanel>
+            <TextBlock Margin="0,10,0,12" Text="{Binding Intro}" TextWrapping="Wrap" />
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="50" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Text="Beschädigt" />
+                <TextBlock Grid.Column="2" Style="{StaticResource Caption}" Text="Anzahl" />
+                <TextBlock Grid.Column="3" Style="{StaticResource Caption}" Text="Korrektur" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Words}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="44" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="50" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox MinWidth="0" VerticalAlignment="Center" IsChecked="{Binding IsSelected}" ToolTip="Dieses Wort korrigieren" />
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontFamily="Consolas" Text="{Binding Word}" />
+                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding Count, StringFormat={}{0}×}" />
+                            <ui:TextBox Grid.Column="3" PlaceholderText="Korrektur eingeben" Text="{Binding ReplaceText, UpdateSourceTrigger=PropertyChanged}"
+                                        ToolTip="Richtige Schreibweise – ersetzt das beschädigte Wort in allen betroffenen Buchungen." />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <CheckBox Margin="0,12,0,0" Content="Korrekturen _merken und bei künftigen Importen automatisch anwenden" IsChecked="{Binding Remember}"
+                      Visibility="{Binding ShowRememberOption, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Vorschläge stammen aus Wörtern, die in deinen Buchungen schon richtig geschrieben vorkommen, sonst aus einer Liste typischer Begriffe. Ohne Vorschlag bitte selbst eintragen." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Suchen und Ersetzen =====  -->
+    <DataTemplate DataType="{x:Type ed:TextReplaceViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Suchen nach" />
+            <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Text, der in den gewählten Feldern ersetzt werden soll." />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Ersetzen durch" />
+            <ui:TextBox PlaceholderText="(leer = Suchtext entfernen)" Text="{Binding Replace, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Neuer Text. Leer lassen, um den Suchtext zu entfernen." />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="In Feldern" />
+            <WrapPanel>
+                <CheckBox Margin="0,0,16,0" Content="Em_pfänger/Auftraggeber" IsChecked="{Binding InCounterparty}" />
+                <CheckBox Margin="0,0,16,0" Content="_Verwendungszweck" IsChecked="{Binding InPurpose}" />
+                <CheckBox Content="_Notiz" IsChecked="{Binding InNotes}" />
+            </WrapPanel>
+            <CheckBox Margin="0,10,0,0" Content="_Groß-/Kleinschreibung beachten" IsChecked="{Binding MatchCase}" />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Bereich" />
+            <RadioButton Content="{Binding FilteredText}" GroupName="Scope" IsChecked="{Binding OnlyFiltered}"
+                         ToolTip="Nur die Buchungen, die auf der Buchungsseite gerade gefiltert angezeigt werden." />
+            <RadioButton Margin="0,4,0,0" Content="A_lle Buchungen" GroupName="Scope" IsChecked="{Binding OnlyFiltered, Converter={StaticResource InverseBool}}"
+                         ToolTip="Alle Buchungen aller Konten, unabhängig vom Filter." />
+
+            <DockPanel Margin="0,16,0,0">
+                <ui:Button Appearance="Secondary" Command="{Binding CountCommand}" Content="_Treffer zählen" DockPanel.Dock="Left"
+                           ToolTip="Zählt die betroffenen Buchungen, ohne etwas zu ändern.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Search24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding MatchInfo}" TextWrapping="Wrap" />
+            </DockPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Depot =====  -->
+    <DataTemplate DataType="{x:Type ed:DepotEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox PlaceholderText="z. B. ING Depot" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Name des Depots in Listen und Auswertungen." />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Bank" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Banks}" SelectedItem="{Binding SelectedBank}"
+                              ToolTip="Bank, die das Depot führt. Der Freistellungsauftrag wird je Bank verwaltet." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Depotnummer (optional)" />
+                    <ui:TextBox Text="{Binding DepotNumber, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Depotnummer laut Bank. Damit werden importierte PDF-Belege diesem Depot zugeordnet." />
+                </StackPanel>
+            </Grid>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Verrechnungskonto" />
+            <ComboBox ItemTemplate="{StaticResource AccountOptionTemplate}" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SettlementAccount}"
+                      ToolTip="Konto, über das Käufe, Verkäufe, Dividenden und Gebühren des Depots laufen." />
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Käufe, Verkäufe, Dividenden und Gebühren werden automatisch auf diesem Konto gebucht." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Wertpapier =====  -->
+    <DataTemplate DataType="{x:Type ed:SecurityEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox PlaceholderText="z. B. iShares Core MSCI World" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Name des Wertpapiers in Listen und Auswertungen." />
+            <Grid Visibility="{Binding HasIdentifiers, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="ISIN" />
+                    <ui:TextBox CharacterCasing="Upper" MaxLength="14" PlaceholderText="IE00B4L5Y983" Text="{Binding Isin, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Internationale Wertpapierkennnummer, 12 Zeichen. Darüber werden Kurse bei Lang &amp; Schwarz abgerufen und PDF-Belege zugeordnet." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="WKN (optional)" />
+                    <ui:TextBox CharacterCasing="Upper" MaxLength="6" Text="{Binding Wkn, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Deutsche Wertpapierkennnummer, 6 Zeichen, z. B. A0RPWH." />
+                </StackPanel>
+            </Grid>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Typ" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"
+                              ToolTip="Aktie, ETF, Fonds, Anleihe, ETC oder Edelmetall. Bei Edelmetall entfallen ISIN und Symbol, der Kurs kommt aus dem Gold- bzw. Silberpreis." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Anlageklasse" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding AssetClasses}" SelectedItem="{Binding SelectedAssetClass}"
+                              ToolTip="Anlageklasse für die Aufteilung des Vermögens: Aktien, Anleihen, Immobilien, Rohstoffe, Geldmarkt oder Gemischt." />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Ertragsverwendung" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Policies}" SelectedItem="{Binding SelectedPolicy}"
+                              ToolTip="Ausschüttend (Erträge werden ausgezahlt) oder thesaurierend (Erträge werden wieder angelegt)." />
+                </StackPanel>
+            </Grid>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="100" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Währung" />
+                    <ui:TextBox CharacterCasing="Upper" MaxLength="3" Text="{Binding Currency, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Handelswährung des Wertpapiers mit drei Buchstaben, z. B. EUR oder USD. Kurse und Beträge erfasst du in €." />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Visibility="{Binding HasIdentifiers, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Symbol für Kursquelle (optional)" />
+                    <ui:TextBox PlaceholderText="z. B. EUNL.DE" Text="{Binding Symbol, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Börsenkürzel, z. B. EUNL.DE. Optional – Kurse von Lang &amp; Schwarz werden über die ISIN abgerufen." />
+                </StackPanel>
+            </Grid>
+            <StackPanel Visibility="{Binding HasTer, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource FormLabel}" Text="Laufende Kosten / TER pro Jahr in % (optional)" />
+                <ui:TextBox MaxWidth="160" HorizontalAlignment="Left" PlaceholderText="z. B. 0,20" Text="{Binding TerText, UpdateSourceTrigger=PropertyChanged}"
+                            ToolTip="Laufende Kosten pro Jahr in Prozent laut Factsheet, z. B. 0,20. Daraus berechnet die Depotkarte die Kosten pro Jahr." />
+            </StackPanel>
+            <Grid Visibility="{Binding IsPreciousMetal, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Metall" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Metals}" SelectedItem="{Binding SelectedMetal}"
+                              ToolTip="Gold oder Silber – bestimmt, welcher Preis für die Kursberechnung gilt." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Vorlage Stückelung" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding WeightTemplates}" SelectedItem="{Binding SelectedWeightTemplate}"
+                              ToolTip="Übliche Stückelung, z. B. 1 Unze – füllt das Feingewicht aus." />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Feingewicht je Stück (g)" />
+                    <ui:TextBox PlaceholderText="z. B. 31,1035" Text="{Binding FineWeightText, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Reines Edelmetall je Stück in Gramm, z. B. 31,1035 für eine Feinunze. Kurs = Feingewicht × Metallpreis je Gramm." />
+                </StackPanel>
+            </Grid>
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Der Kurs wird automatisch aus dem Gold- bzw. Silberpreis berechnet. Anzahl und Kaufpreis trägst du danach als Einlieferung ein."
+                       Visibility="{Binding IsPreciousMetal, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Depot-Transaktion =====  -->
+    <DataTemplate DataType="{x:Type ed:SecurityTransactionEditorViewModel}">
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="150" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Art" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"
+                              ToolTip="Kauf, Verkauf, Dividende/Ausschüttung, Gebühr, Steuer/Erstattung, Vorabpauschale, Split, Ein- oder Auslieferung. Die Art bestimmt, welche Felder gebraucht werden." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Depot" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Depots}" SelectedItem="{Binding SelectedDepot}"
+                              ToolTip="Depot der Transaktion – Geldbewegungen werden auf dessen Verrechnungskonto gebucht." />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Datum" />
+                    <DatePicker SelectedDate="{Binding Date}" ToolTip="Handelstag bzw. Tag der Gutschrift laut Abrechnung." />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Wertpapier" />
+            <DockPanel>
+                <ui:Button Margin="8,0,0,0" Appearance="Secondary" Command="{Binding NewSecurityCommand}" DockPanel.Dock="Right" ToolTip="Neues Wertpapier anlegen">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Add24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+                <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Securities}" SelectedItem="{Binding SelectedSecurity}"
+                          ToolTip="Wertpapier der Transaktion. Bei Depotgebühren ohne Bezug zu einem Wertpapier leer lassen." />
+            </DockPanel>
+            <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" Text="{Binding Hint}" TextWrapping="Wrap"
+                       Visibility="{Binding Hint, Converter={StaticResource HasValueToVisibility}}" />
+
+            <Grid Visibility="{Binding ShowTrade, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Stück" />
+                    <ui:TextBox PlaceholderText="z. B. 2,345678" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Anzahl Stücke laut Abrechnung, bei Sparplänen auch mit Nachkommastellen." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Kurs je Stück in €" />
+                    <ui:TextBox Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Ausführungskurs je Stück in € laut Abrechnung. Bei Einlieferungen der bisherige Einstand je Stück." />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Visibility="{Binding ShowAmount, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource FormLabel}" Text="{Binding AmountLabel}" />
+                <ui:TextBox Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                            ToolTip="Betrag in € laut Abrechnung. Dividende: brutto vor Steuern. Vorabpauschale: Bemessungsgrundlage. Steuer: Erstattungen negativ." />
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding ShowSplit, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource FormLabel}" Text="Neue Stücke je altem Stück" />
+                <ui:TextBox PlaceholderText="z. B. 4" Text="{Binding SplitRatioText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                            ToolTip="Neue Stücke je altem Stück, z. B. 4 bei einem 4:1-Split oder 0,1 bei einer Zusammenlegung 1:10. Der Einstand bleibt gleich." />
+            </StackPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel Visibility="{Binding ShowFees, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Gebühren" />
+                    <ui:TextBox PlaceholderText="0,00" Text="{Binding FeesText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Provision, Börsen- und Fremdgebühren in € laut Abrechnung, ohne Vorzeichen." />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Visibility="{Binding ShowTaxes, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="{Binding TaxesLabel}" />
+                    <ui:TextBox PlaceholderText="0,00" Text="{Binding TaxesText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Summe aus Kapitalertragsteuer, Solidaritätszuschlag und ggf. Kirchensteuer in € laut Abrechnung." />
+                </StackPanel>
+            </Grid>
+
+            <Border Margin="0,16,0,0" Padding="12,8" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6">
+                <TextBlock FontWeight="SemiBold" Text="{Binding CashPreview}" />
+            </Border>
+
+            <Expander Margin="0,14,0,0" Header="Weitere Angaben">
+                <StackPanel>
+                    <StackPanel Visibility="{Binding ShowSavingsPlan, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource FormLabel}" Text="Sparplan" />
+                        <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding SavingsPlans}" SelectedItem="{Binding SelectedSavingsPlan}"
+                              ToolTip="Sparplan, zu dem dieser Kauf gehört – damit gilt der fällige Termin als ausgeführt." />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Freistellungsauftrag verbraucht (laut Abrechnung)" />
+                    <ui:TextBox PlaceholderText="0,00" Text="{Binding ExemptionUsedText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Betrag aus der Zeile „Mit Sparer-Pauschbetrag verrechnet“, ohne Vorzeichen. Zählt zum verbrauchten Freistellungsauftrag der Bank im jeweiligen Jahr." />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Notiz" />
+                    <ui:TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" ToolTip="Eigene Notiz, z. B. Ordernummer." />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Backup einspielen =====  -->
+    <DataTemplate DataType="{x:Type ed:RestoreBackupViewModel}">
+        <StackPanel Margin="0,8,0,0">
+            <ui:InfoBar IsClosable="False" IsOpen="True" Severity="Warning" Title="Aktuelle Daten werden ersetzt" Message="{Binding Explanation}" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Backup-Datei" />
+            <DockPanel>
+                <ui:Button Margin="8,0,0,0" controls:InitialFocus.IsInitial="True" Appearance="Secondary" Command="{Binding ChooseFileCommand}" Content="_Wählen …" DockPanel.Dock="Right"
+                           ToolTip="Backup-Datei (.mpbak) auswählen" />
+                <ui:TextBox IsReadOnly="True" PlaceholderText="Keine Datei gewählt" Text="{Binding FilePath}" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Passwort des Backups (das beim Erstellen galt)" />
+            <ui:PasswordBox Password="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Passwort eingeben"
+                            ToolTip="Passwort, das beim Erstellen des Backups galt – nicht unbedingt das aktuelle." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Umbuchungen finden =====  -->
+    <DataTemplate DataType="{x:Type ed:TransferFinderViewModel}">
+        <StackPanel Margin="0,8,0,0">
+            <TextBlock Style="{StaticResource Caption}" Text="{Binding Explanation}" TextWrapping="Wrap" />
+            <StackPanel Margin="0,10,0,6" Orientation="Horizontal" Visibility="{Binding HasAny, Converter={StaticResource BoolToVisibility}}">
+                <ui:Button Appearance="Transparent" Command="{Binding SelectAllCommand}" CommandParameter="{StaticResource True}" Content="A_lle auswählen" />
+                <ui:Button Margin="6,0,0,0" Appearance="Transparent" Command="{Binding SelectAllCommand}" CommandParameter="{StaticResource False}" Content="_Keine" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,6" Padding="10,8" Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}"
+                                          ToolTip="Beide Buchungen als Umbuchung verknüpfen – sie zählen dann weder als Einnahme noch als Ausgabe." />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding DateText}" />
+                                <StackPanel Grid.Column="2" Margin="8,0">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding RouteText}" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Pair.OutgoingText, StringFormat=Ab: {0}}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Pair.IncomingText, StringFormat=Zu: {0}}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding AmountText}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Counterparts}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,6" Padding="10,8" Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}"
+                                          ToolTip="Die Buchung nennt per IBAN ein eigenes Konto, dort fehlt die Gegenbuchung. Mit Haken wird sie angelegt und beide werden als Umbuchung verknüpft." />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding DateText}" />
+                                <StackPanel Grid.Column="2" Margin="8,0">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding RouteText}" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Suggestion.Text}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock FontStyle="Italic" Style="{StaticResource Caption}" Text="{Binding CounterpartText}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding AmountText}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Windows Hello einrichten =====  -->
+    <DataTemplate DataType="{x:Type ed:HelloSetupViewModel}">
+        <StackPanel Margin="0,8,0,0">
+            <TextBlock Style="{StaticResource Caption}" Text="{Binding Explanation}" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="MoneyPenny-Passwort" />
+            <ui:PasswordBox Password="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Passwort eingeben"
+                            ToolTip="Dein aktuelles MoneyPenny-Passwort. Es wird für die Anmeldung mit Windows Hello hinterlegt." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Sparplan-Ausführung zuordnen =====  -->
+    <DataTemplate DataType="{x:Type ed:SavingsPlanExecutionViewModel}">
+        <StackPanel Margin="0,8,0,0">
+            <TextBlock Style="{StaticResource Caption}" Text="{Binding PlanText}" />
+
+            <!--  Passende Käufe  -->
+            <StackPanel Visibility="{Binding HasCandidates, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource FormLabel}" Text="Importierte Käufe ohne Sparplan in der Nähe des Termins" />
+                <ListBox ItemsSource="{Binding Candidates}" SelectedItem="{Binding SelectedCandidate}"
+                         ToolTip="Kauf auswählen, der diesem Sparplan-Termin zugeordnet wird. „Vorschlag“ markiert den wahrscheinlichsten Treffer.">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Margin="0,0,10,0" VerticalAlignment="Top" FontSize="18" Symbol="DocumentPdf24"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Visibility="{Binding DocumentFileName, Converter={StaticResource HasValueToVisibility}}" />
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding DateText}" />
+                                        <TextBlock Margin="10,0,0,0" Text="{Binding TradeText}" />
+                                        <Border Margin="10,0,0,0" Style="{StaticResource Chip}" Visibility="{Binding IsSuggested, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock FontSize="11" Text="Vorschlag" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding SourceText}" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Margin="0,2,0,0" Orientation="Horizontal">
+                                        <StackPanel Margin="0,0,12,0" Orientation="Horizontal" Visibility="{Binding MarkedAsSavingsPlan, Converter={StaticResource BoolToVisibility}}">
+                                            <ui:SymbolIcon Margin="0,0,4,0" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Symbol="Checkmark24" />
+                                            <TextBlock Style="{StaticResource Caption}" Text="laut Beleg Sparplan" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding AmountMatches, Converter={StaticResource BoolToVisibility}}">
+                                            <ui:SymbolIcon Margin="0,0,4,0" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Symbol="Checkmark24" />
+                                            <TextBlock Style="{StaticResource Caption}" Text="Betrag = Sparrate" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding VolumeText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+
+            <!--  Nichts gefunden: zum Beleg-Import statt zur Handeingabe  -->
+            <StackPanel Visibility="{Binding HasCandidates, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                <ui:InfoBar Margin="0,12,0,0" IsClosable="False" IsOpen="True" Severity="Warning" Title="Kein passender Kauf gefunden"
+                            Message="{Binding MissingText}" />
+                <ui:Button Margin="0,12,0,0" Appearance="Primary" Command="{Binding RequestImportCommand}" Content="Abrechnung _importieren …"
+                           ToolTip="PDF-Abrechnung des Kaufs importieren – der Kauf wird mit allen Angaben angelegt und dem Termin zugeordnet.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="DocumentPdf24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+            </StackPanel>
+
+            <TextBlock Margin="0,16,0,0" Style="{StaticResource Caption}" Text="{Binding SkipHint}" TextWrapping="Wrap" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Kurs =====  -->
+    <DataTemplate DataType="{x:Type ed:PriceEditorViewModel}">
+        <StackPanel>
+            <TextBlock Margin="0,8,0,0" FontSize="15" FontWeight="SemiBold" Text="{Binding SecurityName}" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Datum" />
+                    <DatePicker SelectedDate="{Binding Date}" ToolTip="Tag, für den der Kurs gilt." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Kurs in €" />
+                    <ui:TextBox FontSize="16" FontWeight="SemiBold" Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Kurs je Stück in € an diesem Tag." />
+                </StackPanel>
+            </Grid>
+            <TextBlock Margin="0,18,0,6" FontWeight="SemiBold" Text="Kurshistorie" Visibility="{Binding History.Count, Converter={StaticResource HasValueToVisibility}}" />
+            <ItemsControl ItemsSource="{Binding History}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,0,2">
+                            <ui:Button Padding="4" Appearance="Transparent" BorderThickness="0"
+                                       Command="{Binding DataContext.DeletePriceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                       CommandParameter="{Binding}" DockPanel.Dock="Right" ToolTip="Kurs löschen">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon FontSize="14" Symbol="Delete24" />
+                                </ui:Button.Icon>
+                            </ui:Button>
+                            <TextBlock Width="100" VerticalAlignment="Center" Text="{Binding Date, StringFormat={}{0:dd.MM.yyyy}}" />
+                            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Price, Converter={StaticResource Money}}" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Sparplan =====  -->
+    <DataTemplate DataType="{x:Type ed:SavingsPlanEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Wertpapier" />
+            <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Securities}" SelectedItem="{Binding SelectedSecurity}"
+                      ToolTip="Wertpapier, das regelmäßig gekauft wird." />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Sparbetrag in €" />
+                    <ui:TextBox Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Sparrate in € je Ausführung. Wird beim Zuordnen von Käufen zum Abgleich genutzt." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Intervall" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Intervals}" SelectedItem="{Binding SelectedInterval}"
+                              ToolTip="Wie oft der Sparplan ausgeführt wird: wöchentlich, monatlich, vierteljährlich, halbjährlich oder jährlich." />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Tag" />
+                    <ui:TextBox Text="{Binding DayText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Ausführungstag im Monat (1–31). In kürzeren Monaten gilt der letzte Tag." />
+                </StackPanel>
+            </Grid>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Erste Ausführung ab" />
+                    <DatePicker SelectedDate="{Binding StartDate}" ToolTip="Ab diesem Tag werden fällige Termine des Sparplans überwacht." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Ende (optional)" />
+                    <DatePicker SelectedDate="{Binding EndDate}" ToolTip="Letzter möglicher Termin. Leer = unbefristet." />
+                </StackPanel>
+            </Grid>
+            <ui:ToggleSwitch Margin="0,14,0,0" Content="A_ktiv" IsChecked="{Binding IsActive}"
+                             ToolTip="Pausierte Sparpläne bleiben gespeichert, für sie werden aber keine fälligen Termine angezeigt." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Kategorie löschen =====  -->
+    <DataTemplate DataType="{x:Type ed:CategoryDeleteViewModel}">
+        <StackPanel>
+            <TextBlock Margin="0,12,0,0" Text="{Binding Message}" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Ersatzkategorie" />
+            <controls:CategoryPicker AllowCreate="False" ItemsSource="{Binding Replacements}" SelectedItem="{Binding SelectedReplacement}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Kategorie für mehrere Buchungen =====  -->
+    <DataTemplate DataType="{x:Type ed:CategoryAssignViewModel}">
+        <StackPanel>
+            <TextBlock Margin="0,12,0,0" Text="{Binding Message}" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Kategorie" />
+            <controls:CategoryPicker ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" />
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Aufgeteilte Buchungen, Umbuchungen und Wertpapierbuchungen bleiben unverändert. „Keine Kategorie“ entfernt die Zuordnung." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Budget =====  -->
+    <DataTemplate DataType="{x:Type ed:BudgetEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Kategorie" />
+            <controls:CategoryPicker ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" />
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" Text="Ausgaben in Unterkategorien zählen mit." TextWrapping="Wrap" />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Betrag pro Monat in €" />
+            <ui:TextBox FontSize="16" FontWeight="SemiBold" PlaceholderText="0,00" Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                        ToolTip="Höchstbetrag für Ausgaben dieser Kategorie pro Monat in €, ohne Vorzeichen." />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Gilt ab (Monat)" />
+                    <DatePicker SelectedDate="{Binding ValidFrom}" ToolTip="Erster Monat, für den das Budget gilt – der Tag spielt keine Rolle." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Gilt bis (optional)" />
+                    <DatePicker SelectedDate="{Binding ValidTo}" ToolTip="Letzter Monat, für den das Budget gilt. Leer = unbefristet." />
+                </StackPanel>
+            </Grid>
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Budgets gelten jeweils für ganze Monate. Für eine Erhöhung ab einem Monat ein neues Budget anlegen – es ersetzt das ältere ab dann." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Belege importieren (PDF) =====  -->
+    <DataTemplate DataType="{x:Type ed:SecurityDocumentImportViewModel}">
+        <StackPanel>
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="280" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Depot" />
+                    <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Depots}" SelectedItem="{Binding SelectedDepot}"
+                              ToolTip="Depot, in das die Transaktionen aus den Belegen gebucht werden." />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Margin="0,0,0,8" VerticalAlignment="Bottom" Style="{StaticResource Caption}"
+                           Text="{Binding SummaryText}" TextWrapping="Wrap" />
+            </Grid>
+
+            <!--  Belege  -->
+            <TextBlock Margin="0,18,0,6" FontWeight="SemiBold" Text="Belege" />
+            <ItemsControl ItemsSource="{Binding Documents}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type ed:DocumentRow}">
+                        <DockPanel Margin="0,0,0,8">
+                            <ui:SymbolIcon x:Name="Icon" Margin="0,2,10,0" VerticalAlignment="Top" DockPanel.Dock="Left" FontSize="18"
+                                           Foreground="{DynamicResource SystemFillColorSuccessBrush}" Symbol="DocumentCheckmark24" />
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                <TextBlock Style="{StaticResource Caption}" Text="{Binding FileName}" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding WarningsText}"
+                                           TextWrapping="Wrap" Visibility="{Binding WarningsText, Converter={StaticResource HasValueToVisibility}}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsRecognized}" Value="False">
+                                <Setter TargetName="Icon" Property="Symbol" Value="DocumentError24" />
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!--  Transaktionen  -->
+            <TextBlock Margin="0,12,0,6" FontWeight="SemiBold" Text="Transaktionen"
+                       Visibility="{Binding Transactions.Count, Converter={StaticResource HasValueToVisibility}}" />
+            <ItemsControl ItemsSource="{Binding Transactions}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type ed:DocumentTransactionRow}">
+                        <Border Margin="0,0,0,6" Padding="12,8" Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="250" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox MinWidth="0" VerticalAlignment="Center" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanImport}"
+                                          ToolTip="Diese Transaktion importieren. Nicht wählbar, wenn sie schon vorhanden ist." ToolTipService.ShowOnDisabled="True" />
+                                <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding TypeText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding TypeText}" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding DateText}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SecurityName}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding SecurityDetail}" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding DetailText}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                    <TextBlock HorizontalAlignment="Right" Style="{StaticResource AmountText}" Tag="{Binding CashAmount}"
+                                               Text="{Binding CashAmount, Converter={StaticResource SignedMoney}}" />
+                                    <TextBlock HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="{Binding BookingText}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!--  Bestandsabgleich laut Depotauszug  -->
+            <StackPanel Visibility="{Binding HasHoldings, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Margin="0,12,0,6" FontWeight="SemiBold" Text="Bestand laut Depotauszug" />
+                <Grid Margin="12,0,12,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="190" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Caption}" Text="Wertpapier" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Text="Stichtag" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource Caption}" Text="Laut Auszug" TextAlignment="Right" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource Caption}" Text="In MoneyPenny" TextAlignment="Right" />
+                    <TextBlock Grid.Column="4" Style="{StaticResource Caption}" Text="Kurs" TextAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Holdings}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type ed:HoldingRow}">
+                            <Border Margin="0,0,0,4" Padding="12,6" Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="190" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Isin}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding DateText}" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding StatementQuantity}" TextAlignment="Right" />
+                                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="{Binding BookedQuantity}" TextAlignment="Right" />
+                                    <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding PriceText}" TextAlignment="Right" />
+                                    <TextBlock x:Name="Status" Grid.Column="5" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12"
+                                               Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding StatusText}" TextWrapping="Wrap" />
+                                </Grid>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Matches}" Value="True">
+                                    <Setter TargetName="Status" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <CheckBox Margin="0,8,0,0" Content="_Kurse aus dem Depotauszug übernehmen" IsChecked="{Binding ImportPrices}"
+                          ToolTip="Speichert die Kurse zum Stichtag des Depotauszugs in der Kurshistorie der Wertpapiere." />
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                           Text="Abweichungen werden nicht automatisch korrigiert – fehlende Käufe oder Einlieferungen bitte über die passenden Belege oder von Hand erfassen." />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Neue Kategorie (aus einer Auswahlliste) =====  -->
+    <DataTemplate DataType="{x:Type ed:CategoryQuickCreateViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox PlaceholderText="z. B. Steuerberatung &amp; -software" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Name der neuen Kategorie." />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Übergeordnete Kategorie" />
+            <controls:CategoryPicker AllowCreate="False" ItemsSource="{Binding Parents}" SelectedItem="{Binding SelectedParent}" />
+
+            <StackPanel Visibility="{Binding IsRoot, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource FormLabel}" Text="Art" />
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Content="A_usgabe" GroupName="QuickDirection" IsChecked="{Binding IsIncome, Converter={StaticResource InverseBool}}"
+                                 ToolTip="Hauptkategorie für Ausgaben. Unterkategorien übernehmen die Art." />
+                    <RadioButton Margin="16,0,0,0" Content="_Einnahme" GroupName="QuickDirection" IsChecked="{Binding IsIncome}"
+                                 ToolTip="Hauptkategorie für Einnahmen. Unterkategorien übernehmen die Art." />
+                </StackPanel>
+            </StackPanel>
+
+            <CheckBox Margin="0,14,0,0" Content="_Fixkosten (regelmäßig, kaum beeinflussbar)" IsChecked="{Binding IsFixedCost}" />
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Farbe, Symbol und Reihenfolge lassen sich später unter „Kategorien“ anpassen." />
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  Kassenbon: links das Bild, rechts Kopf, Positionen, Summenkontrolle und Ziel  -->
+    <DataTemplate DataType="{x:Type ed:ReceiptProfileEditorViewModel}">
+        <StackPanel>
+            <ui:InfoBar Margin="0,0,0,4" IsClosable="False" IsOpen="{Binding IsCopy}" Severity="Informational" Title="Eigene Kopie"
+                        Message="Mitgelieferte Formate bleiben unverändert. Gespeichert wird eine eigene Kopie; sie hat beim Einlesen Vorrang." />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox PlaceholderText="z. B. Bäckerei Musterkorn" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Name des Formats – zugleich der Händlername im Bon-Dialog." />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Erkennungswörter" />
+            <ui:TextBox PlaceholderText="z. B. Musterkorn, www.musterkorn.de" Text="{Binding KeywordsText, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Wörter, die nur auf Bons dieses Händlers stehen – Name im Kopf, Fußzeile oder Webadresse. Eines genügt; mehrere durch Komma trennen." />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Summe" />
+            <ui:TextBox PlaceholderText="leer = Standardwörter" Text="{Binding TotalLabelsText, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Wörter der Zeile mit dem zu zahlenden Betrag, z. B. „zu zahlen“. Ersetzen die Standardwörter – nützlich, wenn „Summe“ auch in der MwSt-Tabelle steht." />
+            <TextBlock Margin="2,4,0,0" Style="{StaticResource Caption}" Text="{Binding DefaultTotalText}" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Rabatt (zusätzlich)" />
+            <ui:TextBox PlaceholderText="z. B. Sparpreis" Text="{Binding DiscountLabelsText, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Wörter einer Rabattzeile unter einem Artikel. Ergänzen die Standardwörter." />
+            <TextBlock Margin="2,4,0,0" Style="{StaticResource Caption}" Text="{Binding DefaultDiscountText}" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Pfand (zusätzlich)" />
+            <ui:TextBox PlaceholderText="z. B. Kistenpfand" Text="{Binding DepositLabelsText, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Wörter für Pfand und Leergutrückgabe – sie bleiben eigene Positionen. Ergänzen die Standardwörter." />
+            <TextBlock Margin="2,4,0,0" Style="{StaticResource Caption}" Text="{Binding DefaultDepositText}" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource FormLabel}" Text="Nebenzeilen (zusätzlich)" />
+            <ui:TextBox PlaceholderText="z. B. Payback" Text="{Binding NoiseLabelsText, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Zeilen ohne Ware, die trotz Betrag keine Position sind – z. B. Bonuspunkte. Ergänzen die Standardwörter." />
+            <TextBlock Margin="2,4,0,0" Style="{StaticResource Caption}" Text="{Binding DefaultNoiseText}" TextWrapping="Wrap" />
+            <TextBlock Margin="0,14,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                       Text="Verglichen wird ohne Groß-/Kleinschreibung, Umlaute und Satzzeichen, immer als ganze Wörter. Das Format gilt für neu eingelesene Bons; gespeicherte bleiben, wie sie sind." />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type ed:ReceiptEditorViewModel}">
+        <Grid Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+
+            <!--  Bild  -->
+            <DockPanel>
+                <DockPanel Margin="0,8,0,0" DockPanel.Dock="Bottom">
+                    <ui:Button Appearance="Transparent" Command="{Binding ResetZoomCommand}" DockPanel.Dock="Right" ToolTip="Zoom zurücksetzen">
+                        <ui:Button.Icon>
+                            <ui:SymbolIcon Symbol="ZoomFit24" />
+                        </ui:Button.Icon>
+                    </ui:Button>
+                    <ui:SymbolIcon Margin="0,0,8,0" VerticalAlignment="Center" Symbol="ZoomIn24" />
+                    <Slider VerticalAlignment="Center" Maximum="4" Minimum="0.5" ToolTip="Bild vergrößern, um Preise und Texte zu prüfen" Value="{Binding Zoom}" />
+                </DockPanel>
+                <Border Height="600" Padding="0" Style="{StaticResource Card}">
+                    <Grid>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <Image Width="370" Source="{Binding Image}" Stretch="Uniform">
+                                <Image.LayoutTransform>
+                                    <ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}" />
+                                </Image.LayoutTransform>
+                            </Image>
+                        </ScrollViewer>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsReading, Converter={StaticResource BoolToVisibility}}">
+                            <ui:ProgressRing Width="32" Height="32" IsIndeterminate="True" />
+                            <TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" Style="{StaticResource Caption}" Text="Bon wird gelesen …" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </DockPanel>
+
+            <StackPanel Grid.Column="2" IsEnabled="{Binding IsReading, Converter={StaticResource InverseBool}}">
+                <!--  Kopf  -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource FormLabel}" Text="Händler" />
+                        <ui:TextBox Text="{Binding Merchant, UpdateSourceTrigger=PropertyChanged}"
+                                    ToolTip="Name des Geschäfts. Neue Artikel gelten für diesen Händler; derselbe Kurztext kann woanders etwas anderes sein." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource FormLabel}" Text="Kaufdatum" />
+                        <DatePicker SelectedDate="{Binding PurchaseDate}" ToolTip="Datum laut Bon – damit wird die passende Bankbuchung gesucht." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Style="{StaticResource FormLabel}" Text="Summe in €" />
+                        <ui:TextBox FontWeight="SemiBold" Text="{Binding TotalText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                    ToolTip="Zu zahlender Betrag laut Bon (Zeile „Summe“ bzw. „zu zahlen“)." />
+                    </StackPanel>
+                </Grid>
+                <DockPanel Margin="0,6,0,0">
+                    <ui:Button Appearance="Transparent" Command="{Binding EditFormatCommand}" Content="{Binding FormatButtonText}" DockPanel.Dock="Right"
+                               Padding="8,2" Visibility="{Binding CanEditFormat, Converter={StaticResource BoolToVisibility}}"
+                               ToolTip="Händlerformat für Bons dieses Händlers: Erkennungswort und Wörter für Summe, Rabatt, Pfand und Nebenzeilen. Danach wird der Bon neu gelesen.">
+                        <ui:Button.Icon>
+                            <ui:SymbolIcon Symbol="Receipt24" />
+                        </ui:Button.Icon>
+                    </ui:Button>
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding SourceText}"
+                               ToolTip="Woher der Text stammt. Alles bleibt auf diesem Rechner – es wird nichts hochgeladen." />
+                </DockPanel>
+
+                <ui:InfoBar Margin="0,10,0,0" IsClosable="False" IsOpen="{Binding WarningsText, Converter={StaticResource HasValueToBool}}"
+                            Message="{Binding WarningsText}" Severity="Warning" Title="Bitte prüfen" />
+
+                <!--  Positionen  -->
+                <Grid Margin="8,14,8,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="56" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="76" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="80" />
+                        <ColumnDefinition Width="36" />
+                        <ColumnDefinition Width="36" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Caption}" Text="Text auf dem Bon" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource Caption}" Text="Artikel" />
+                    <TextBlock Grid.Column="4" Style="{StaticResource Caption}" Text="Kategorie" />
+                    <TextBlock Grid.Column="6" Style="{StaticResource Caption}" Text="Menge" TextAlignment="Right" />
+                    <TextBlock Grid.Column="8" Style="{StaticResource Caption}" Text="Einzelpreis" TextAlignment="Right" />
+                    <TextBlock Grid.Column="10" Style="{StaticResource Caption}" Text="Betrag" TextAlignment="Right" />
+                </Grid>
+                <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type ed:ReceiptItemRowViewModel}">
+                                <Border x:Name="Row" Margin="0,0,0,4" Padding="8,6" CornerRadius="6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="160" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="180" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="56" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="76" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="80" />
+                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition Width="36" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:TextBox x:Name="TextField" VerticalAlignment="Top" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                                    ToolTip="Text der Zeile wie erkannt – bei Lesefehlern hier korrigieren." />
+                                        <TextBlock Grid.Column="2" Margin="2,8,0,0" FontWeight="SemiBold" Text="Rabatt"
+                                                   ToolTip="Rabatt zur Position darüber: ohne Artikel, zählt zu deren Kategorie. Der Preisverlauf des Artikels zeigt den regulären Preis."
+                                                   Visibility="{Binding IsDiscount, Converter={StaticResource BoolToVisibility}}" />
+                                        <StackPanel Grid.Column="2" Visibility="{Binding IsArticle, Converter={StaticResource BoolToVisibility}}">
+                                            <ui:TextBox Text="{Binding ArticleName, UpdateSourceTrigger=PropertyChanged}"
+                                                        ToolTip="Artikel, unter dem der Preis gemerkt wird. Ein bekannter Artikel bleibt verknüpft, solange der Name gleich bleibt; ein neuer Name legt einen neuen Artikel an." />
+                                            <TextBlock Margin="2,2,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding HintText}"
+                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding HintText}" Visibility="{Binding HintText, Converter={StaticResource HasValueToVisibility}}" />
+                                        </StackPanel>
+                                        <controls:CategoryPicker Grid.Column="4" VerticalAlignment="Top"
+                                                                 ItemsSource="{Binding DataContext.Categories, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                 SelectedItem="{Binding SelectedCategory}"
+                                                                 ToolTip="Kategorie des Artikels – gilt auch für seine künftigen Käufe. Die Buchung wird nach diesen Kategorien aufgeteilt."
+                                                                 Visibility="{Binding IsArticle, Converter={StaticResource BoolToVisibility}}" />
+                                        <TextBlock Grid.Column="4" Margin="2,8,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Text="{Binding InheritedCategoryText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding InheritedCategoryText}"
+                                                   Visibility="{Binding IsDiscount, Converter={StaticResource BoolToVisibility}}" />
+                                        <ui:TextBox Grid.Column="6" VerticalAlignment="Top" PlaceholderText="–" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}"
+                                                    TextAlignment="Right" ToolTip="Stückzahl oder Gewicht in kg, z. B. 3 oder 0,512. Mit Einzelpreis ergibt sich der Betrag."
+                                                    Visibility="{Binding IsArticle, Converter={StaticResource BoolToVisibility}}" />
+                                        <ui:TextBox Grid.Column="8" VerticalAlignment="Top" PlaceholderText="–" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}"
+                                                    TextAlignment="Right" ToolTip="Preis je Stück bzw. kg. Mit der Menge ergibt sich der Betrag; der Preisverlauf des Artikels nutzt diesen Preis."
+                                                    Visibility="{Binding IsArticle, Converter={StaticResource BoolToVisibility}}" />
+                                        <ui:TextBox Grid.Column="10" VerticalAlignment="Top" PlaceholderText="0,00" Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}"
+                                                    TextAlignment="Right" ToolTip="Betrag der Zeile wie auf dem Bon. Rabatte und Pfandrückgabe negativ." />
+                                        <ui:Button x:Name="DiscountToggle" Grid.Column="11" Margin="4,0,0,0" VerticalAlignment="Top" Appearance="Transparent"
+                                                   Command="{Binding ToggleDiscountCommand}"
+                                                   ToolTip="Zwischen Artikel und Rabatt umschalten. Ein Rabatt hat keinen Artikel und zählt zur Kategorie der Position darüber.">
+                                            <ui:Button.Icon>
+                                                <ui:SymbolIcon Symbol="Tag24" />
+                                            </ui:Button.Icon>
+                                        </ui:Button>
+                                        <ui:Button Grid.Column="12" Margin="4,0,0,0" VerticalAlignment="Top" Appearance="Transparent"
+                                                   Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                   CommandParameter="{Binding}" ToolTip="Zeile entfernen (z. B. falsch erkannte Kopfzeile)">
+                                            <ui:Button.Icon>
+                                                <ui:SymbolIcon Symbol="Dismiss24" />
+                                            </ui:Button.Icon>
+                                        </ui:Button>
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsUncertain}" Value="True">
+                                        <Setter TargetName="Row" Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsDiscount}" Value="True">
+                                        <Setter TargetName="TextField" Property="Margin" Value="20,0,0,0" />
+                                        <Setter TargetName="DiscountToggle" Property="Appearance" Value="Primary" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <DockPanel Margin="0,6,0,0">
+                    <ui:Button Appearance="Secondary" Command="{Binding AddItemCommand}" Content="_Position hinzufügen"
+                               ToolTip="Eine Zeile ergänzen, die die Texterkennung nicht gefunden hat.">
+                        <ui:Button.Icon>
+                            <ui:SymbolIcon Symbol="Add24" />
+                        </ui:Button.Icon>
+                    </ui:Button>
+                    <TextBlock x:Name="Sum" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+                               Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding SumText}"
+                               ToolTip="Ergeben die Positionen die Summe laut Bon? Eine Differenz kommt beim Aufteilen in eine eigene Zeile ohne Kategorie." />
+                </DockPanel>
+
+                <!--  Ziel  -->
+                <TextBlock Margin="0,16,0,6" FontWeight="SemiBold" Text="Übernehmen als"
+                           Visibility="{Binding ShowsTarget, Converter={StaticResource BoolToVisibility}}" />
+                <Border Padding="12,10" Style="{StaticResource Card}" Visibility="{Binding ShowsTarget, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <RadioButton Content="Passende Buchung nach _Kategorien aufteilen" GroupName="ReceiptTarget" IsChecked="{Binding LinkToTransaction}"
+                                     IsEnabled="{Binding HasCandidates}" ToolTip="Die Bankbuchung zu diesem Einkauf wird nach den Kategorien der Artikel aufgeteilt."
+                                     ToolTipService.ShowOnDisabled="True" />
+                        <ComboBox Margin="28,4,0,6" DisplayMemberPath="Label" IsEnabled="{Binding LinkToTransaction}" ItemsSource="{Binding Candidates}"
+                                  SelectedItem="{Binding SelectedCandidate}" Visibility="{Binding HasCandidates, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Margin="28,0,0,6" Style="{StaticResource Caption}" Text="Keine passende Buchung gefunden (gleicher Betrag, bis 5 Tage nach dem Kauf)."
+                                   Visibility="{Binding HasCandidates, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                        <RadioButton Content="Als _Vormerkung anlegen" GroupName="ReceiptTarget" IsChecked="{Binding CreatePending}"
+                                     ToolTip="Legt eine vorgemerkte Ausgabe mit dieser Aufteilung an. Der nächste Kontoauszug bucht sie, Kategorien und Aufteilung bleiben." />
+                        <ComboBox Margin="28,4,0,6" DisplayMemberPath="Name" IsEnabled="{Binding CreatePending}" ItemsSource="{Binding Accounts}"
+                                  SelectedItem="{Binding SelectedAccount}" ToolTip="Konto, von dem der Einkauf abgeht." />
+                        <RadioButton Content="_Nur ablegen (Artikelpreise merken, keine Buchung ändern)" GroupName="ReceiptTarget" IsChecked="{Binding KeepOnly}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsSumBalanced}" Value="True">
+                <Setter TargetName="Sum" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!--  Artikel bearbeiten: Name, Kategorie, Zusammenführen, Neuaufteilen  -->
+    <DataTemplate DataType="{x:Type ed:ArticleEditorViewModel}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+            <ui:TextBox IsEnabled="{Binding IsMerging, Converter={StaticResource InverseBool}}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Anzeigename des Artikels. Der Bontext, über den neue Käufe den Artikel finden, bleibt gleich." />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Kategorie" />
+            <controls:CategoryPicker IsEnabled="{Binding IsMerging, Converter={StaticResource InverseBool}}" ItemsSource="{Binding Categories}"
+                                     SelectedItem="{Binding SelectedCategory}"
+                                     ToolTip="Nach dieser Kategorie werden Buchungen mit Bon aufgeteilt – auch künftige Käufe." />
+
+            <TextBlock Style="{StaticResource FormLabel}" Text="Zusammenführen mit" />
+            <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding MergeTargets}" SelectedItem="{Binding SelectedMergeTarget}"
+                      ToolTip="Derselbe Artikel unter zwei Namen (z. B. Bontext und eigener Name, oder bei zwei Händlern)? Alle Käufe gehören danach zum gewählten Artikel, dieser hier wird gelöscht." />
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" Text="Name und Kategorie des gewählten Artikels bleiben, dieser Artikel entfällt."
+                       Visibility="{Binding IsMerging, Converter={StaticResource BoolToVisibility}}" />
+
+            <CheckBox Margin="0,14,0,0" Content="_Verknüpfte Buchungen neu aufteilen" IsChecked="{Binding ResplitLinked}"
+                      ToolTip="Teilt Buchungen, die über einen Kassenbon mit diesem Artikel aufgeteilt sind, nach den aktuellen Kategorien ihrer Artikel neu auf." />
+            <TextBlock Margin="28,2,0,0" Style="{StaticResource Caption}" Text="{Binding LinkedText}" TextWrapping="Wrap" />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

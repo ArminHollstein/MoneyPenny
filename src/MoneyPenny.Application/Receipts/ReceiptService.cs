@@ -1,0 +1,355 @@
+using MoneyPenny.Application.Abstractions;
+using MoneyPenny.Domain.Categorization;
+using MoneyPenny.Domain.Common;
+using MoneyPenny.Domain.Receipts;
+using MoneyPenny.Domain.Transactions;
+
+namespace MoneyPenny.Application.Receipts;
+
+/// <summary>
+/// Vom gescannten Bon zur gespeicherten Aufteilung: erkennen, Artikel und Kategorien vorschlagen, passende Bankbuchung finden
+/// (<see cref="PrepareAsync"/>); nach Bestätigung speichern und die Buchung aufteilen oder eine Vormerkung anlegen
+/// (<see cref="SaveAsync"/>). Gespeicherte Bons lassen sich wieder öffnen, ändern (<see cref="UpdateAsync"/>) und von ihrer
+/// Buchung lösen (<see cref="UnlinkAsync"/>).
+/// </summary>
+public sealed class ReceiptService(IUnitOfWorkFactory uowFactory, ReceiptRecognizer recognizer, IReceiptImagePreparer images)
+{
+    /// <summary>Die Bank bucht eine Kartenzahlung meist am selben oder an einem der nächsten Tage.</summary>
+    public const int DaysBefore = 1, DaysAfter = 5;
+
+    /// <summary>Rundungsspielraum zwischen Bonsumme und Bankbetrag.</summary>
+    private const decimal AmountTolerance = 0.01m;
+
+    public async Task<ReceiptProposal> PrepareAsync(byte[] content, CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        var draft = await recognizer.RecognizeAsync(content, await uow.Receipts.GetProfilesAsync(ct), ct);
+        var merchantKey = CounterpartyKey.Normalize(draft.Merchant);
+
+        var articles = await uow.Receipts.GetArticlesAsync(ct);
+        var merchantCategory = await MerchantCategoryAsync(uow, draft, ct);
+        var items = draft.Items.Select(i => Propose(i, merchantKey, articles, merchantCategory)).ToList();
+        var candidates = draft is { Total: { } total, PurchaseDate: { } date }
+            ? await FindCandidatesAsync(uow, draft.Merchant, total, date, ct)
+            : [];
+        var known = await uow.Receipts.FindFileAsync(ReceiptFileHash.Of(content), ct);
+        return new ReceiptProposal(draft, merchantKey, items, candidates) { IsAlreadyImported = known is { IsIgnored: false } };
+    }
+
+    /// <param name="recalculateOtherReceipts">
+    /// Hat sich die Kategorie eines vorhandenen Artikels geändert, auch die Aufteilung der übrigen verknüpften Buchungen mit
+    /// diesem Artikel neu berechnen (vorher mit <see cref="CountOtherLinkedAsync"/> fragen).
+    /// </param>
+    public async Task<ReceiptSaveResult> SaveAsync(ReceiptInput input, byte[] content, bool recalculateOtherReceipts = false,
+        CancellationToken ct = default)
+    {
+        EnsureItems(input);
+        await using var uow = uowFactory.Create();
+        var receipt = Receipt.Create(input.Merchant, input.PurchaseDate, input.Total);
+        var changedArticles = await AddItemsAsync(uow, receipt, input, ct);
+        var image = await images.PrepareAsync(content, ct);
+        receipt.AddImage(image.Data, image.MediaType);
+
+        var transaction = await ApplyTargetAsync(uow, input, receipt, ct);
+        uow.Receipts.Add(receipt);
+        await RememberFileAsync(uow, content, receipt, ct);
+        if (recalculateOtherReceipts)
+        {
+            await ReceiptSplitting.ResplitLinkedAsync(uow, changedArticles, null, ct);
+        }
+        await uow.SaveChangesAsync(ct);
+        if (transaction is not null && receipt.TransactionId is null)
+        {
+            // Erst nach dem Speichern hat eine neue Vormerkung ihre Id.
+            receipt.TransactionId = transaction.Id;
+            await uow.SaveChangesAsync(ct);
+        }
+        return new ReceiptSaveResult(receipt.Id, transaction?.Id);
+    }
+
+    /// <summary>
+    /// Gespeicherten Bon ändern: Kopf und Positionen werden ersetzt, eine verknüpfte Buchung wird neu aufgeteilt. Die Verknüpfung
+    /// selbst bleibt (lösen über <see cref="UnlinkAsync"/>).
+    /// </summary>
+    public async Task<ReceiptSaveResult> UpdateAsync(int receiptId, ReceiptInput input, bool recalculateOtherReceipts = false,
+        CancellationToken ct = default)
+    {
+        EnsureItems(input);
+        await using var uow = uowFactory.Create();
+        var receipt = await uow.Receipts.FindAsync(receiptId, ct) ?? throw new DomainException("Der Kassenbon existiert nicht mehr.");
+        receipt.Merchant = input.Merchant.Trim();
+        receipt.PurchaseDate = input.PurchaseDate;
+        receipt.Total = input.Total;
+        receipt.RemoveAllItems();
+        var changedArticles = await AddItemsAsync(uow, receipt, input, ct);
+
+        if (receipt.TransactionId is { } transactionId && await uow.Transactions.FindAsync(transactionId, ct) is { Kind: TransactionKind.Regular } transaction)
+        {
+            transaction.SetAmountAndSplits(transaction.Amount, ReceiptSplitting.Splits(receipt, transaction.Amount));
+        }
+        if (recalculateOtherReceipts)
+        {
+            await ReceiptSplitting.ResplitLinkedAsync(uow, changedArticles, receipt.Id, ct);
+        }
+        await uow.SaveChangesAsync(ct);
+        return new ReceiptSaveResult(receipt.Id, receipt.TransactionId);
+    }
+
+    /// <summary>Datei aus dem Bon-Ordner, die kein Kassenbon ist: merken, damit sie nicht erneut angeboten wird.</summary>
+    public async Task IgnoreFileAsync(byte[] content, CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        if (await uow.Receipts.FindFileAsync(ReceiptFileHash.Of(content), ct) is null)
+        {
+            uow.Receipts.AddFile(new ReceiptFile { Hash = ReceiptFileHash.Of(content), RecordedAt = DateTime.Now });
+            await uow.SaveChangesAsync(ct);
+        }
+    }
+
+    /// <summary>Anzahl und Gesamtgröße der Bon-Bilder – sie machen die Datenbank (und jedes Backup) größer.</summary>
+    public async Task<(int Count, long Bytes)> GetImageStorageAsync(CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        return await uow.Receipts.GetImageStorageAsync(ct);
+    }
+
+    /// <summary>Hashes aller übernommenen oder ignorierten Dateien – für den überwachten Ordner.</summary>
+    public async Task<IReadOnlySet<string>> GetKnownFileHashesAsync(CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        return await uow.Receipts.GetKnownFileHashesAsync(ct);
+    }
+
+    /// <summary>
+    /// Merkt die Datei zum Bon. Wurde dieselbe Datei schon einmal übernommen, zeigt der Eintrag auf den neuen Bon; war sie
+    /// ignoriert, gilt sie jetzt als übernommen.
+    /// </summary>
+    private static async Task RememberFileAsync(IUnitOfWork uow, byte[] content, Receipt receipt, CancellationToken ct)
+    {
+        var hash = ReceiptFileHash.Of(content);
+        if (await uow.Receipts.FindFileAsync(hash, ct) is not { } file)
+        {
+            file = new ReceiptFile { Hash = hash, RecordedAt = DateTime.Now };
+            uow.Receipts.AddFile(file);
+        }
+        file.Receipt = receipt;
+    }
+
+    /// <summary>Bon von der Buchung lösen; ihre Aufteilung bleibt, wie sie ist.</summary>
+    public async Task UnlinkAsync(int receiptId, CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        if (await uow.Receipts.FindAsync(receiptId, ct) is { } receipt)
+        {
+            receipt.TransactionId = null;
+            await uow.SaveChangesAsync(ct);
+        }
+    }
+
+    public async Task<ReceiptSummary?> GetForTransactionAsync(int transactionId, CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        return await uow.Receipts.FindByTransactionAsync(transactionId, ct) is { } receipt
+            ? new ReceiptSummary(receipt.Id, receipt.Merchant, receipt.PurchaseDate, receipt.Total, receipt.Items.Count)
+            : null;
+    }
+
+    /// <summary>Gespeicherten Bon zum Bearbeiten: jede Position mit ihrem Artikel, das abgelegte Bild.</summary>
+    public async Task<ReceiptEditData> LoadAsync(int receiptId, CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        var receipt = await uow.Receipts.FindAsync(receiptId, ct) ?? throw new DomainException("Der Kassenbon existiert nicht mehr.");
+        var image = (await uow.Receipts.GetImagesAsync(receiptId, ct)).FirstOrDefault();
+        var items = receipt.Items.Select(Stored).ToList();
+        var draft = new ReceiptDraft(receipt.Merchant, StoredLayout, receipt.PurchaseDate, receipt.Total, items.Select(i => i.Draft).ToList());
+        return new ReceiptEditData(new ReceiptProposal(draft, CounterpartyKey.Normalize(receipt.Merchant), items, []),
+            image is null ? null : new PreparedImage(image.Data, image.MediaType), receipt.TransactionId);
+    }
+
+    private static ProposedItem Stored(ReceiptItem item) => item.Kind == ReceiptItemKind.Discount
+        ? Discount(new DraftItem(item.Text, item.Amount, DraftItemKind.Discount))
+        : new ProposedItem(new DraftItem(item.Text, item.Amount) { Quantity = item.Quantity, UnitPrice = item.UnitPrice },
+            item.ArticleId, item.Article?.Name ?? item.Text, item.Article?.CategoryId, ArticleMatch.Existing);
+
+    /// <summary>Rabatt: kein Artikel, keine eigene Kategorie – sie kommt beim Aufteilen von der Position darüber.</summary>
+    private static ProposedItem Discount(DraftItem item) => new(item, null, "", null, ArticleMatch.None);
+
+    /// <summary>Formatname eines gespeicherten Bons im Entwurf – er wird nicht neu erkannt.</summary>
+    public const string StoredLayout = "Gespeichert";
+
+    /// <summary>Wie viele weitere verknüpfte Bons diese Artikel enthalten – für die Frage, ob sie neu aufgeteilt werden sollen.</summary>
+    public async Task<int> CountOtherLinkedAsync(IReadOnlyCollection<int> articleIds, int? exceptReceiptId, CancellationToken ct = default)
+    {
+        if (articleIds.Count == 0)
+        {
+            return 0;
+        }
+        await using var uow = uowFactory.Create();
+        return (await uow.Receipts.GetLinkedWithArticlesAsync(articleIds, exceptReceiptId, ct)).Count;
+    }
+
+    private static void EnsureItems(ReceiptInput input)
+    {
+        if (input.Items.Count == 0)
+        {
+            throw new DomainException("Der Bon braucht mindestens eine Position.");
+        }
+    }
+
+    /// <summary>Positionen mit ihren Artikeln anlegen; liefert die vorhandenen Artikel, deren Kategorie sich dabei geändert hat.</summary>
+    private static async Task<IReadOnlyCollection<int>> AddItemsAsync(IUnitOfWork uow, Receipt receipt, ReceiptInput input, CancellationToken ct)
+    {
+        var articles = new ArticleResolver(uow, CounterpartyKey.Normalize(input.Merchant));
+        foreach (var item in input.Items)
+        {
+            if (item.IsDiscount)
+            {
+                receipt.AddDiscount(item.Text, item.Amount);
+                continue;
+            }
+            var article = await articles.ResolveAsync(item, ct);
+            receipt.AddItem(item.Text, item.Amount, article, item.Quantity, item.UnitPrice);
+        }
+        return articles.ChangedArticleIds;
+    }
+
+    /// <summary>
+    /// Vorhandener Artikel: zuerst dieser Händler, dann händlerübergreifend. Neu: Kategorie desselben Texts bei einem anderen
+    /// Händler, sonst die übliche Kategorie beim Händler, sonst keine.
+    /// </summary>
+    private static ProposedItem Propose(DraftItem item, string merchantKey, IReadOnlyList<Article> articles, int? merchantCategory)
+    {
+        if (item.Kind == DraftItemKind.Discount)
+        {
+            return Discount(item);
+        }
+        var key = ArticleKey.Normalize(item.Text);
+        var sameKey = articles.Where(a => a.Key == key).ToList();
+        var known = sameKey.FirstOrDefault(a => a.MerchantKey == merchantKey) ?? sameKey.FirstOrDefault(a => a.MerchantKey is null);
+        if (known is not null)
+        {
+            return new ProposedItem(item, known.Id, known.Name, known.CategoryId, ArticleMatch.Existing);
+        }
+        if (sameKey.FirstOrDefault(a => a.CategoryId is not null) is { } elsewhere)
+        {
+            return new ProposedItem(item, null, item.Text, elsewhere.CategoryId, ArticleMatch.SameTextOtherMerchant);
+        }
+        return merchantCategory is { } category
+            ? new ProposedItem(item, null, item.Text, category, ArticleMatch.MerchantHistory)
+            : new ProposedItem(item, null, item.Text, null, ArticleMatch.None);
+    }
+
+    /// <summary>Kategorie, die der Kategorie-Vorschlag einer Ausgabe bei diesem Händler geben würde.</summary>
+    private static async Task<int?> MerchantCategoryAsync(IUnitOfWork uow, ReceiptDraft draft, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(draft.Merchant))
+        {
+            return null;
+        }
+        var suggester = CategorySuggester.FromHistory(await uow.Transactions.GetCategorizedBookingsAsync(ct));
+        var facts = new BookingFacts(draft.PurchaseDate ?? DateOnly.FromDateTime(DateTime.Today), -(draft.Total ?? 1m), draft.Merchant,
+            null, "", null);
+        return suggester.Suggest(facts)?.CategoryId;
+    }
+
+    private static async Task<IReadOnlyList<ReceiptTransactionCandidate>> FindCandidatesAsync(IUnitOfWork uow, string merchant,
+        decimal total, DateOnly date, CancellationToken ct)
+    {
+        var transactions = await uow.Transactions.GetReceiptCandidatesAsync(-total - AmountTolerance, -total + AmountTolerance,
+            date.AddDays(-DaysBefore), date.AddDays(DaysAfter), ct);
+        return transactions
+            .Select(t => new ReceiptTransactionCandidate(t.Id, t.AccountId, t.Account?.Name ?? "", t.BookingDate, t.Amount, t.Counterparty,
+                t.IsPending, CounterpartyKey.Matches(merchant, t.Counterparty)))
+            .OrderByDescending(c => c.SameMerchant)
+            .ThenBy(c => Math.Abs(c.BookingDate.DayNumber - date.DayNumber))
+            .ThenBy(c => c.TransactionId)
+            .ToList();
+    }
+
+    private static async Task<Transaction?> ApplyTargetAsync(IUnitOfWork uow, ReceiptInput input, Receipt receipt, CancellationToken ct)
+    {
+        switch (input.Target)
+        {
+            case ReceiptTarget.LinkTransaction link:
+                var transaction = await uow.Transactions.FindAsync(link.TransactionId, ct)
+                                  ?? throw new DomainException("Die Buchung existiert nicht mehr.");
+                await EnsureLinkableAsync(uow, transaction, ct);
+                transaction.SetAmountAndSplits(transaction.Amount, ReceiptSplitting.Splits(receipt, transaction.Amount));
+                receipt.TransactionId = transaction.Id;
+                return transaction;
+
+            case ReceiptTarget.CreatePending pending:
+                _ = await uow.Accounts.FindAsync(pending.AccountId, ct) ?? throw new DomainException("Bitte ein Konto auswählen.");
+                var created = Transaction.Create(pending.AccountId, input.PurchaseDate, -input.Total, input.Merchant.Trim(), "Kassenbon");
+                created.SetAmountAndSplits(created.Amount, ReceiptSplitting.Splits(receipt, created.Amount));
+                created.MarkPending();
+                uow.Transactions.Add(created);
+                return created;
+
+            default:
+                return null;
+        }
+    }
+
+    private static async Task EnsureLinkableAsync(IUnitOfWork uow, Transaction transaction, CancellationToken ct)
+    {
+        if (transaction.Kind != TransactionKind.Regular)
+        {
+            throw new DomainException("Umbuchungen und Wertpapierbuchungen lassen sich nicht nach einem Bon aufteilen.");
+        }
+        if (await uow.Receipts.IsTransactionLinkedAsync(transaction.Id, ct))
+        {
+            throw new DomainException("Zu dieser Buchung gehört schon ein Kassenbon.");
+        }
+    }
+
+    /// <summary>
+    /// Findet oder legt Artikel an. Ohne Id wird ein vorhandener Artikel mit gleichem Schlüssel beim Händler wiederverwendet, damit
+    /// es keinen zweiten gibt; Positionen desselben Bons mit gleichem Schlüssel teilen sich einen neuen Artikel. Die bestätigte
+    /// Kategorie gilt für den Artikel – die Kategorie einer Position ist immer die ihres Artikels.
+    /// </summary>
+    private sealed class ArticleResolver(IUnitOfWork uow, string merchantKey)
+    {
+        private readonly Dictionary<string, Article> _created = [];
+        private readonly HashSet<int> _changed = [];
+
+        public IReadOnlyCollection<int> ChangedArticleIds => _changed;
+
+        public async Task<Article> ResolveAsync(ReceiptItemInput item, CancellationToken ct)
+        {
+            if (item.ArticleId is { } id)
+            {
+                return Confirm(await uow.Receipts.FindArticleAsync(id, ct) ?? throw new DomainException("Ein Artikel existiert nicht mehr."),
+                    item.CategoryId);
+            }
+
+            var name = string.IsNullOrWhiteSpace(item.ArticleName) ? item.Text : item.ArticleName;
+            var key = ArticleKey.Normalize(name);
+            if (_created.TryGetValue(key, out var shared))
+            {
+                return shared;
+            }
+            if (await uow.Receipts.FindArticleByKeyAsync(key, NullIfEmpty(merchantKey), ct) is { } sameKey)
+            {
+                return Confirm(sameKey, item.CategoryId);
+            }
+            var article = Article.Create(name, merchantKey, item.CategoryId);
+            uow.Receipts.AddArticle(article);
+            _created[key] = article;
+            return article;
+        }
+
+        private Article Confirm(Article article, int? categoryId)
+        {
+            if (article.CategoryId != categoryId)
+            {
+                article.CategoryId = categoryId;
+                _changed.Add(article.Id);
+            }
+            return article;
+        }
+
+        /// <summary>Wie <see cref="Article.Create"/>: ein leerer Händler bedeutet händlerübergreifend.</summary>
+        private static string? NullIfEmpty(string key) => string.IsNullOrWhiteSpace(key) ? null : key;
+    }
+}

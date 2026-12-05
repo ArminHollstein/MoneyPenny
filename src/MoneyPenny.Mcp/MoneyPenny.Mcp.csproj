@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Gleiches Ziel wie MoneyPenny.Platform (WinRT-API von Windows Hello). -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MoneyPenny.Mcp.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MoneyPenny.Application\MoneyPenny.Application.csproj" />
+    <ProjectReference Include="..\MoneyPenny.Data\MoneyPenny.Data.csproj" />
+    <ProjectReference Include="..\MoneyPenny.Platform\MoneyPenny.Platform.csproj" />
+  </ItemGroup>
+
+</Project>

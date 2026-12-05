@@ -1,0 +1,123 @@
+<ui:FluentWindow
+    x:Class="MoneyPenny.App.Views.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:MoneyPenny.App.Controls"
+    xmlns:pages="clr-namespace:MoneyPenny.App.Views.Pages"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="MoneyPenny"
+    Width="1360"
+    Height="880"
+    MinWidth="1040"
+    MinHeight="640"
+    ExtendsContentIntoTitleBar="True"
+    Icon="pack://application:,,,/Assets/MoneyPenny.ico"
+    WindowBackdropType="Mica"
+    WindowCornerPreference="Round"
+    WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar x:Name="TitleBar" Title="MoneyPenny">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Width="18" Height="18" Source="pack://application:,,,/Assets/MoneyPenny.png" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+
+        <!--  Verlauf der besuchten Seiten; erst ab zwei Einträgen sichtbar  -->
+        <ui:BreadcrumbBar
+            x:Name="HistoryBar"
+            DisplayMemberPath="Title"
+            Grid.Row="1"
+            Margin="16,4,16,4"
+            Visibility="Collapsed" />
+
+        <ui:NavigationView
+            x:Name="RootNavigation"
+            Grid.Row="2"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleVisible="True"
+            OpenPaneLength="230"
+            PaneDisplayMode="Left">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem Content="Übersicht" controls:NavigationAccessKey.Text="_Übersicht" TargetPageType="{x:Type pages:DashboardPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Home24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Konten" controls:NavigationAccessKey.Text="_Konten" TargetPageType="{x:Type pages:AccountsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Wallet24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Depots" controls:NavigationAccessKey.Text="_Depots" TargetPageType="{x:Type pages:DepotsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ArrowTrendingLines24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Buchungen" controls:NavigationAccessKey.Text="_Buchungen" TargetPageType="{x:Type pages:TransactionsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ReceiptMoney24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Auswertungen" controls:NavigationAccessKey.Text="Aus_wertungen" TargetPageType="{x:Type pages:ReportsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="DataPie24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Import" controls:NavigationAccessKey.Text="_Import" TargetPageType="{x:Type pages:ImportPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ArrowDownload24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Kategorien" controls:NavigationAccessKey.Text="Ka_tegorien" TargetPageType="{x:Type pages:CategoriesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="TagMultiple24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Artikel" controls:NavigationAccessKey.Text="A_rtikel" TargetPageType="{x:Type pages:ArticlesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ShoppingBag24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Regeln" controls:NavigationAccessKey.Text="Re_geln" TargetPageType="{x:Type pages:RulesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Wand24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.MenuItems>
+            <ui:NavigationView.FooterMenuItems>
+                <!--  Meldungsverlauf; der Zähler zeigt ungelesene Meldungen  -->
+                <ui:NavigationViewItem Content="Meldungen" controls:NavigationAccessKey.Text="_Meldungen" TargetPageType="{x:Type pages:MessagesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Alert24" />
+                    </ui:NavigationViewItem.Icon>
+                    <ui:NavigationViewItem.InfoBadge>
+                        <ui:InfoBadge x:Name="MessagesBadge" Severity="Attention" Visibility="Collapsed" />
+                    </ui:NavigationViewItem.InfoBadge>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Einstellungen" controls:NavigationAccessKey.Text="_Einstellungen" TargetPageType="{x:Type pages:SettingsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Settings24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <!--  Keine Seite: öffnet die Bedienungsanleitung (PDF neben der Exe)  -->
+                <!--  Ohne Alt-Zugriffstaste: alle Buchstaben von „Hilfe“ sind schon belegt; F1 öffnet sie überall  -->
+                <ui:NavigationViewItem Click="OnHelpClick" Content="Hilfe" ToolTip="Öffnet die Bedienungsanleitung (PDF) im Standardprogramm (F1).">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="BookQuestionMark24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.FooterMenuItems>
+            <ui:NavigationView.ContentOverlay>
+                <Grid>
+                    <ui:SnackbarPresenter x:Name="SnackbarPresenter" />
+                </Grid>
+            </ui:NavigationView.ContentOverlay>
+        </ui:NavigationView>
+    </Grid>
+</ui:FluentWindow>

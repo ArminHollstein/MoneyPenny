@@ -1,0 +1,75 @@
+# MoneyPenny
+
+Private Finanzverwaltung für Windows: Konten, Buchungen, Kategorien, CSV-Import – lokal und verschlüsselt.
+
+Für Anwender: [Bedienungsanleitung](docs/Bedienungsanleitung.md)
+
+## Entwicklung
+
+| Aufgabe | Befehl |
+|---|---|
+| Bauen | `dotnet build` |
+| Tests | `dotnet test` |
+| Neue Migration | `dotnet ef migrations add <Name> --project src/MoneyPenny.Data --output-dir Persistence/Migrations` |
+| App-Icon neu erzeugen | `dotnet run build/branding/generate-icon.cs` (schreibt `src/MoneyPenny.App/Assets/MoneyPenny.ico` und `.png`) |
+| Beispiel-Datenbank erzeugen | `dotnet run --project build/SampleData` (erfundene Daten, 3 Jahre bis heute: Konten inkl. Sparbrief und Festgeld, Depot mit Edelmetallen, Kassenbons mit Bild, Vormerkungen, Importe; schreibt `artifacts/sample/beispiel.db`, Passwort `test`) |
+| Beispiel-Datenbank öffnen (Debug) | `$env:MONEYPENNY_DEV_PASSWORD='test'; dotnet run --project src/MoneyPenny.App -- --db artifacts\sample\beispiel.db` (ohne die Variable fragt die App nach dem Passwort) |
+| Bedienungsanleitung als PDF | `.\build\make-manual-pdf.ps1 [-OutputPath <Datei>]` (Pandoc und Edge nötig; Standard: `artifacts\demo\Bedienungsanleitung.pdf`) |
+| Screenshots der Anleitung | `.\build\make-screenshots.ps1` (Beispiel-Datenbank, Debug-Build; schreibt `docs\images`, Fenster dabei nicht bedienen) |
+| Vorführpaket (Exe + Beispiel-DB + Startskript) | `.\build\make-demo-stick.ps1 [-Destination J:\Ulli\MoneyPenny] [-Open]` (baut `artifacts\demo\` samt Bedienungsanleitung als PDF und nennt am Ende den Ergebnispfad, `-Open` zeigt ihn im Explorer; Start per `Start-Demo.cmd`, Passwort `test`) |
+
+Startparameter der App:
+
+| Parameter | Wirkung |
+|---|---|
+| `--db <Pfad>` | andere Datenbankdatei verwenden (z. B. Testdaten) |
+| `--page <Seite>` | auf einer Seite starten (`dashboard`, `konten`, `buchungen`, `import`, `kategorien`, `regeln`, `einstellungen`) |
+| `<Datei>.csv` | direkt die Importvorschau für diese Datei öffnen |
+
+Nur in Debug-Builds: Die Umgebungsvariable `MONEYPENNY_DEV_PASSWORD` entsperrt die Datenbank ohne Login-Dialog (für automatisierte Oberflächentests).
+
+## MCP-Server (Claude)
+
+`MoneyPenny.Mcp` ist ein lokaler MCP-Server (stdio, kein Netzwerk-Port), mit dem Claude Fragen zu den eigenen Finanzen
+beantworten kann. Er liest dieselben Daten wie die App, aber nur lesend. **Was Claude zurückbekommt, geht an die Cloud von
+Anthropic** – deshalb maskiert der Server Gegenseiten, IBANs und lange Nummern (Einzelheiten und Grenzen in der
+[Bedienungsanleitung, Kapitel 16](docs/Bedienungsanleitung.md#16-mit-claude-arbeiten-mcp-server)).
+
+| Aufgabe | Befehl |
+|---|---|
+| Veröffentlichen | `dotnet publish src/MoneyPenny.Mcp -c Release -o "$env:LOCALAPPDATA\MoneyPenny\mcp"` (framework-abhängig, .NET 10 nötig) |
+| In Claude Code eintragen | `claude mcp add moneypenny -- "$env:LOCALAPPDATA\MoneyPenny\mcp\MoneyPenny.Mcp.exe"` (optional `--db <Pfad>` anhängen) |
+| Austragen | `claude mcp remove moneypenny` |
+| Protokoll | `%LOCALAPPDATA%\MoneyPenny\logs\mcp-<Datum>.log` (keine Passwörter, keine Buchungsinhalte) |
+
+Voraussetzung: In der App ist unter *Einstellungen → Sicherheit* **Windows Hello** eingerichtet. Der Server entsperrt die
+Datenbank beim ersten Werkzeugaufruf einer Sitzung per Hello; ein Passwort wird nirgends abgefragt oder gespeichert.
+
+Beim Entwickeln gilt:
+
+- Den Server **aus dem veröffentlichten Ordner** eintragen, nicht aus `src\MoneyPenny.Mcp\bin\Debug`. Eine laufende
+  Claude-Sitzung hält die Dateien sonst fest, und `dotnet build` scheitert mit MSB3021/MSB3027.
+- Nach Änderungen am Server den Ordner mit demselben `dotnet publish` neu schreiben, solange keine Sitzung ihn nutzt.
+- Eine Datenbank aus einer **neueren** App-Version öffnet der Server nicht (dann den Server neu veröffentlichen), eine
+  **ältere** ebenfalls nicht (dann die App einmal starten, damit sie migriert).
+- Die Datenbank läuft im WAL-Modus. Der Server öffnet sie schreibgeschützt, SQLite darf aber die Hilfsdateien `-wal`
+  und `-shm` anlegen.
+
+## Release
+
+1. Version in `Directory.Build.props` erhöhen.
+2. `.\build\publish.ps1` ausführen (Tests → Veröffentlichen → Zip → Installer).
+
+Ergebnis unter `artifacts\`:
+
+| Datei | Inhalt |
+|---|---|
+| `publish\win-x64\MoneyPenny.exe` | eigenständige Exe, kein installiertes .NET nötig |
+| `MoneyPenny-<Version>-win-x64.zip` | portable Version |
+| `publish\win-x64\Bedienungsanleitung.pdf` | Bedienungsanleitung neben der Exe, auch in Zip und Installer (Startmenü-Eintrag, **F1**/Hilfe in der App) – nur mit Pandoc und Edge/Chrome (`build\make-manual-pdf.ps1`), sonst übersprungen |
+| `MoneyPenny-<Version>-Setup.exe` | Installer ohne Adminrechte, mit Startmenü-Eintrag und „Öffnen mit“ für CSV – nur wenn Inno Setup 6 installiert ist (`winget install JRSoftware.InnoSetup`) |
+
+## Daten
+
+Die verschlüsselte Datenbank liegt unter `%LOCALAPPDATA%\MoneyPenny\moneypenny.db`, getrennt vom Programmordner.
+Updates und Deinstallation lassen sie unangetastet. Backups über *Einstellungen → Backup speichern*.

@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <NeutralLanguage>de-DE</NeutralLanguage>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <!-- Release: Debug-Infos in die DLL einbetten – keine losen .pdb im Publish, Zeilennummern bleiben im error.log erhalten. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- Version und Metadaten: hier pflegen; build/publish.ps1 liest die Version von hier. -->
+  <PropertyGroup>
+    <Version>0.5.0</Version>
+    <Product>MoneyPenny</Product>
+    <Company>MoneyPenny</Company>
+    <Description>Private Finanzverwaltung – lokal und verschlüsselt</Description>
+    <Copyright>© $([System.DateTime]::Now.Year)</Copyright>
+  </PropertyGroup>
+</Project>

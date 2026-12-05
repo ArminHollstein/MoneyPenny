@@ -1,0 +1,168 @@
+﻿<Page
+    x:Class="MoneyPenny.App.Views.Pages.CategoriesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:MoneyPenny.App.Controls"
+    xmlns:cat="clr-namespace:MoneyPenny.Domain.Categories;assembly=MoneyPenny.Domain"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:MoneyPenny.App.ViewModels"
+    Title="Kategorien"
+    d:DataContext="{d:DesignInstance vm:CategoriesViewModel}"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    mc:Ignorable="d">
+    <Page.Resources>
+        <HierarchicalDataTemplate x:Key="NodeTemplate" DataType="{x:Type vm:CategoryNodeViewModel}" ItemsSource="{Binding Children}">
+            <StackPanel Margin="0,3" Orientation="Horizontal">
+                <Ellipse Width="10" Height="10" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={StaticResource HexToBrush}}" />
+                <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                <Border Margin="8,0,0,0" Padding="6,0" Style="{StaticResource Chip}" Visibility="{Binding IsFixedCost, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock FontSize="10" Text="Fixkosten" />
+                </Border>
+                <Border Margin="8,0,0,0" Padding="6,0" Style="{StaticResource Chip}" Visibility="{Binding IsTaxRelevant, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock FontSize="10" Text="Steuer" />
+                </Border>
+                <ui:SymbolIcon Margin="6,0,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="LockClosed24"
+                               ToolTip="Systemkategorie – kann umbenannt, aber nicht gelöscht werden"
+                               Visibility="{Binding IsSystem, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </HierarchicalDataTemplate>
+
+        <Style x:Key="NodeContainer" BasedOn="{StaticResource {x:Type TreeViewItem}}" TargetType="TreeViewItem">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}" />
+        </Style>
+    </Page.Resources>
+
+    <Grid Margin="36,12,36,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="3*" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="2*" MinWidth="340" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,18">
+            <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button Appearance="Secondary" Command="{Binding NewRootCategoryCommand}" CommandParameter="{x:Static cat:CategoryDirection.Income}" Content="Ein_nahmekategorie"
+                           ToolTip="Neue Hauptkategorie für Einnahmen, z. B. Gehalt. Unterkategorien legst du danach in der Bearbeitung an.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Add24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+                <ui:Button Margin="8,0,0,0" Appearance="Primary" Command="{Binding NewRootCategoryCommand}" CommandParameter="{x:Static cat:CategoryDirection.Expense}"
+                           Content="_Ausgabenkategorie"
+                           ToolTip="Neue Hauptkategorie für Ausgaben, z. B. Wohnen. Unterkategorien legst du danach in der Bearbeitung an.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Add24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Style="{StaticResource PageTitle}" Text="Kategorien" />
+                <TextBlock Style="{StaticResource PageSubtitle}" Text="Beliebig tief verschachtelt. Unterkategorien erben Einnahme/Ausgabe von ihrer Hauptkategorie." />
+            </StackPanel>
+        </DockPanel>
+
+        <!--  Baum  -->
+        <Border Grid.Row="1" Style="{StaticResource Card}">
+            <DockPanel>
+                <ui:TextBox controls:InitialFocus.IsInitial="True" Margin="0,0,0,12" ClearButtonEnabled="True" DockPanel.Dock="Top" PlaceholderText="Kategorien durchsuchen …"
+                            ToolTip="Zeigt Kategorien, deren Name den Suchtext enthält, samt übergeordneten Kategorien; Treffer in Unterkategorien klappen den Baum auf."
+                            Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+                    <ui:TextBox.Icon>
+                        <ui:SymbolIcon Symbol="Search24" />
+                    </ui:TextBox.Icon>
+                </ui:TextBox>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Margin="4,4,0,4" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="AUSGABEN" />
+                        <TreeView x:Name="ExpenseTree" ItemContainerStyle="{StaticResource NodeContainer}" ItemTemplate="{StaticResource NodeTemplate}"
+                                  ItemsSource="{Binding ExpenseRoots}" SelectedItemChanged="OnTreeSelectionChanged" />
+                        <TextBlock Margin="4,16,0,4" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="EINNAHMEN" />
+                        <TreeView x:Name="IncomeTree" ItemContainerStyle="{StaticResource NodeContainer}" ItemTemplate="{StaticResource NodeTemplate}"
+                                  ItemsSource="{Binding IncomeRoots}" SelectedItemChanged="OnTreeSelectionChanged" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!--  Bearbeitung  -->
+        <Border Grid.Row="1" Grid.Column="2" VerticalAlignment="Top" Style="{StaticResource Card}">
+            <Grid>
+                <StackPanel Margin="0,24" HorizontalAlignment="Center"
+                            Visibility="{Binding HasSelection, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                    <ui:SymbolIcon HorizontalAlignment="Center" FontSize="36" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="TagMultiple24" />
+                    <TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="Kategorie links auswählen oder neu anlegen." />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding EditorTitle}" />
+
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Name" />
+                    <ui:TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Name der Kategorie, wie er in Listen, Auswahlen und Auswertungen erscheint." />
+
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Übergeordnete Kategorie" />
+                    <controls:CategoryPicker AllowCreate="False" ItemsSource="{Binding ParentOptions}" SelectedItem="{Binding EditParent}"
+                                             ToolTip="Hauptkategorie, unter der diese Kategorie einsortiert ist. Ohne Auswahl ist sie selbst eine Hauptkategorie." />
+
+                    <StackPanel Visibility="{Binding IsRoot, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource FormLabel}" Text="Art" />
+                        <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Directions}" SelectedItem="{Binding EditDirection}"
+                                  ToolTip="Ausgabe oder Einnahme. Gilt für die ganze Kategorie samt Unterkategorien." />
+                        <TextBlock Style="{StaticResource FormLabel}" Text="Farbe" />
+                        <ListBox ItemsSource="{Binding Colors}" SelectedItem="{Binding EditColor}" Style="{StaticResource ColorPicker}"
+                                 ToolTip="Farbe der Kategorie in Listen und Diagrammen. Unterkategorien erhalten Abstufungen davon." />
+                        <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Unterkategorien erhalten automatisch Abstufungen dieser Farbe." />
+                    </StackPanel>
+                    <TextBlock Margin="0,12,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Text="Die Farbe ergibt sich automatisch als Abstufung der übergeordneten Kategorie."
+                               Visibility="{Binding IsRoot, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+
+                    <CheckBox Margin="0,14,0,0" Content="_Fixkosten (regelmäßig und kaum beeinflussbar)" IsChecked="{Binding EditIsFixedCost}"
+                              ToolTip="Markiert regelmäßige, kaum beeinflussbare Ausgaben wie Miete oder Versicherungen. Unterkategorien erben die Markierung; die Auswertungen trennen damit Fixkosten von variablen Kosten." />
+                    <CheckBox Margin="0,6,0,0" Content="Ste_uerrelevant (erscheint in der Steuer-Jahresübersicht)" IsChecked="{Binding EditIsTaxRelevant}"
+                              ToolTip="Buchungen dieser Kategorie werden in der Steuer-Jahresübersicht (Auswertungen → Steuern) aufgeführt und tragen das Kennzeichen „Steuer“." />
+
+                    <StackPanel Margin="0,22,0,0" Orientation="Horizontal">
+                        <ui:Button Appearance="Primary" Command="{Binding SaveCommand}" Content="_Speichern">
+                            <ui:Button.Icon>
+                                <ui:SymbolIcon Symbol="Save24" />
+                            </ui:Button.Icon>
+                        </ui:Button>
+                        <ui:Button Margin="8,0,0,0" Appearance="Secondary" Command="{Binding CancelEditCommand}" Content="_Verwerfen"
+                                   ToolTip="Verwirft die nicht gespeicherten Änderungen." />
+                    </StackPanel>
+
+                    <Border Margin="0,20,0,0" Padding="0,14,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0"
+                            Visibility="{Binding IsCreating, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Button Appearance="Secondary" Command="{Binding NewSubcategoryCommand}" Content="Unterkateg_orie anlegen"
+                                       ToolTip="Legt unterhalb der gewählten Kategorie eine neue an. Sie erbt Einnahme/Ausgabe und die Farbe als Abstufung.">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon Symbol="Add24" />
+                                </ui:Button.Icon>
+                            </ui:Button>
+                            <ui:Button Margin="8,0,0,0" Appearance="Danger" Command="{Binding DeleteCommand}" Content="_Löschen"
+                                       IsEnabled="{Binding CanDelete}"
+                                       ToolTip="Löscht die Kategorie. Sind Buchungen zugeordnet, wählst du vorher eine Ersatzkategorie. Systemkategorien lassen sich nicht löschen."
+                                       ToolTipService.ShowOnDisabled="True">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon Symbol="Delete24" />
+                                </ui:Button.Icon>
+                            </ui:Button>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Page>

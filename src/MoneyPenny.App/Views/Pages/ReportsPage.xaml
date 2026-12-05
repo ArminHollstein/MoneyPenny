@@ -1,0 +1,929 @@
+<Page
+    x:Class="MoneyPenny.App.Views.Pages.ReportsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:MoneyPenny.App.Controls"
+    xmlns:conv="clr-namespace:MoneyPenny.App.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:rep="clr-namespace:MoneyPenny.App.ViewModels.Reports"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Auswertungen"
+    d:DataContext="{d:DesignInstance rep:ReportsViewModel}"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    mc:Ignorable="d">
+    <Page.Resources>
+        <conv:BindingProxy x:Key="Proxy" Data="{Binding}" />
+
+        <!--  LiveCharts zeichnet Legende und Tooltip selbst – Farben kommen passend zum Theme aus dem ViewModel.  -->
+        <Style TargetType="lvc:CartesianChart">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Height" Value="300" />
+            <Setter Property="LegendPosition" Value="Bottom" />
+            <Setter Property="TooltipPosition" Value="Top" />
+            <Setter Property="LegendTextPaint" Value="{Binding Data.Theme.Text, Source={StaticResource Proxy}}" />
+            <Setter Property="TooltipTextPaint" Value="{Binding Data.Theme.Text, Source={StaticResource Proxy}}" />
+            <Setter Property="TooltipBackgroundPaint" Value="{Binding Data.Theme.TooltipBackground, Source={StaticResource Proxy}}" />
+        </Style>
+        <Style TargetType="lvc:PieChart">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Height" Value="300" />
+            <Setter Property="LegendPosition" Value="Hidden" />
+            <Setter Property="InitialRotation" Value="-90" />
+            <Setter Property="TooltipTextPaint" Value="{Binding Data.Theme.Text, Source={StaticResource Proxy}}" />
+            <Setter Property="TooltipBackgroundPaint" Value="{Binding Data.Theme.TooltipBackground, Source={StaticResource Proxy}}" />
+        </Style>
+
+        <Style x:Key="KpiValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+
+        <!--  Wie KpiValue, aber grün/rot nach Vorzeichen (Tag = Betrag)  -->
+        <Style x:Key="SignedKpiValue" BasedOn="{StaticResource AmountText}" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+
+        <Style x:Key="KpiCard" BasedOn="{StaticResource Card}" TargetType="Border">
+            <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="Padding" Value="16,12" />
+        </Style>
+
+        <Style x:Key="RowIconButton" BasedOn="{StaticResource {x:Type ui:Button}}" TargetType="ui:Button">
+            <Setter Property="Appearance" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="CommandParameter" Value="{Binding}" />
+        </Style>
+
+        <Style x:Key="ColorDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!--  Rangliste: Name, Anzahl, Betrag und ein Balken relativ zum größten Eintrag  -->
+        <DataTemplate x:Key="RankingTemplate" DataType="{x:Type rep:RankingRow}">
+            <StackPanel Margin="0,0,0,10">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Amount, Converter={StaticResource Money}}" />
+                    <TextBlock Margin="0,0,12,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DockPanel Margin="0,3,0,0">
+                    <TextBlock Width="90" DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding CountText}" TextAlignment="Right" />
+                    <ProgressBar Height="4" VerticalAlignment="Center" Maximum="1" Value="{Binding Share, Mode=OneWay}" />
+                </DockPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!--  Anteil in einem Ringdiagramm (Kategorien, Vermögensaufteilung)  -->
+        <DataTemplate x:Key="ShareTemplate">
+            <DockPanel Margin="0,0,0,8" Background="Transparent">
+                <TextBlock Width="64" DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding PercentText}" TextAlignment="Right" />
+                <TextBlock Margin="12,0,0,0" DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Value, Converter={StaticResource Money}}" />
+                <Ellipse Fill="{Binding Color, Converter={StaticResource HexToBrush}}" Style="{StaticResource ColorDot}" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </DataTemplate>
+
+        <!--  Erkannte regelmäßige Zahlung; bald fällige Termine sind hervorgehoben, Klick zeigt die Buchungen  -->
+        <DataTemplate x:Key="RecurringTemplate" DataType="{x:Type rep:RecurringRow}">
+            <Button Margin="-12,0" Command="{Binding DataContext.ShowTransactionsCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                    CommandParameter="{Binding}" Style="{StaticResource RowButton}" ToolTip="Buchungen anzeigen">
+                <DockPanel>
+                    <StackPanel MinWidth="150" DockPanel.Dock="Right">
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource AmountText}" Tag="{Binding Amount}" Text="{Binding Amount, Converter={StaticResource SignedMoney}}" />
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="{Binding MonthlyText}"
+                                   Visibility="{Binding MonthlyText, Converter={StaticResource HasValueToVisibility}}" />
+                        <TextBlock x:Name="Next" HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="{Binding NextText}" />
+                    </StackPanel>
+                    <Ellipse Fill="{Binding Color, Converter={StaticResource HexToBrush}}" Style="{StaticResource ColorDot}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Counterparty}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Details}" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsDueSoon}" Value="True">
+                    <Setter TargetName="Next" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                    <Setter TargetName="Next" Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                    <Setter TargetName="Next" Property="FontStyle" Value="Italic" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!--  Tag-Auswertung: Name, Anzahl, Ausgaben und Einnahmen; Klick zeigt die Buchungen des Tags  -->
+        <DataTemplate x:Key="TagTemplate" DataType="{x:Type rep:TagRow}">
+            <Button Margin="-12,0" Command="{Binding DataContext.ShowTransactionsCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                    CommandParameter="{Binding}" Style="{StaticResource RowButton}"
+                    ToolTip="Buchungen mit diesem Tag im gewählten Zeitraum anzeigen (Suche t:=Tag)">
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel Width="120" DockPanel.Dock="Right">
+                            <TextBlock HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="Einnahmen" />
+                            <TextBlock HorizontalAlignment="Right" Text="{Binding Income, Converter={StaticResource Money}}" />
+                        </StackPanel>
+                        <StackPanel Width="120" DockPanel.Dock="Right">
+                            <TextBlock HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="Ausgaben" />
+                            <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding Expenses, Converter={StaticResource Money}}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource Caption}" Text="{Binding CountText}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ProgressBar Height="4" Margin="0,4,0,0" Maximum="1" Value="{Binding Share, Mode=OneWay}" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="36,12,36,36">
+
+            <!--  Kopfzeile  -->
+            <DockPanel>
+                <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal"
+                            Visibility="{Binding ShowsAccountScope, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="Konten" />
+                    <ComboBox MinWidth="200" ItemsSource="{Binding AccountScopes}" SelectedItem="{Binding SelectedScope}">
+                        <ComboBox.ToolTip>
+                            <TextBlock MaxWidth="320" TextWrapping="Wrap"
+                                       Text="Welche Konten einbezogen werden – z. B. ohne die archivierten gemeinsamen Konten. Beim Vermögen zählen die Depots mit, die über diese Konten abgerechnet werden. Umbuchungen zählen nie als Einnahme oder Ausgabe." />
+                        </ComboBox.ToolTip>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal"
+                            Visibility="{Binding ShowsDepotSelection, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="Depot" />
+                    <ComboBox MinWidth="200" DisplayMemberPath="Label" ItemsSource="{Binding DepotOptions}" SelectedItem="{Binding SelectedDepot}"
+                              ToolTip="Auswertung für ein einzelnes Depot oder für alle Depots zusammen." />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Auswertungen" />
+                    <TextBlock Style="{StaticResource PageSubtitle}" Text="Wohin dein Geld fließt und wie sich dein Vermögen entwickelt" />
+                </StackPanel>
+            </DockPanel>
+
+            <controls:DateRangeFilter Margin="0,12,0,0" DataContext="{Binding Period}"
+                                      Visibility="{Binding DataContext.ShowsPeriod, RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource BoolToVisibility}}" />
+
+            <!--  Hinweise, wenn die Zahlen des Zeitraums wahrscheinlich verzerrt sind – mit direktem Weg zur Korrektur  -->
+            <StackPanel Visibility="{Binding ShowsHints, Converter={StaticResource BoolToVisibility}}">
+                <Border Margin="0,16,0,0" Padding="14,10" Style="{StaticResource Card}"
+                        Visibility="{Binding PossibleTransfersText, Converter={StaticResource HasValueToVisibility}}">
+                    <DockPanel>
+                        <ui:Button Appearance="Secondary" Command="{Binding ReviewTransfersCommand}" Content="_Prüfen und verknüpfen …" DockPanel.Dock="Right"
+                                   ToolTip="Zeigt Buchungspaare, die wie Umbuchungen zwischen eigenen Konten aussehen (gleicher Betrag mit umgekehrtem Vorzeichen auf verschiedenen Konten, wenige Tage Abstand). Du wählst aus, welche verknüpft werden – verknüpft zählen sie weder als Einnahme noch als Ausgabe." />
+                        <ui:SymbolIcon Margin="0,0,10,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Symbol="ArrowSwap24" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding PossibleTransfersText}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+                <Border Margin="0,8,0,0" Padding="14,10" Style="{StaticResource Card}"
+                        Visibility="{Binding UncategorizedText, Converter={StaticResource HasValueToVisibility}}">
+                    <DockPanel>
+                        <ui:Button Appearance="Secondary" Command="{Binding ShowUncategorizedCommand}" Content="Buchungen _anzeigen" DockPanel.Dock="Right"
+                                   ToolTip="Öffnet die Buchungen ohne Kategorie aus diesem Zeitraum, damit du sie zuordnen kannst." />
+                        <ui:SymbolIcon Margin="0,0,10,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Symbol="Tag24" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding UncategorizedText}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+                <Border Margin="0,8,0,0" Padding="14,10" Style="{StaticResource Card}"
+                        Visibility="{Binding ExcludedText, Converter={StaticResource HasValueToVisibility}}">
+                    <DockPanel>
+                        <ui:Button Appearance="Secondary" Command="{Binding ShowExcludedCommand}" Content="Bu_chungen anzeigen" DockPanel.Dock="Right"
+                                   ToolTip="Öffnet die Umbuchungen und Wertpapierkäufe/-verkäufe aus diesem Zeitraum, die weder als Einnahme noch als Ausgabe zählen." />
+                        <ui:SymbolIcon Margin="0,0,10,0" Symbol="Info24" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding ExcludedText}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+                <Border Margin="0,8,0,0" Padding="14,10" Style="{StaticResource Card}"
+                        Visibility="{Binding PendingText, Converter={StaticResource HasValueToVisibility}}">
+                    <DockPanel>
+                        <ui:Button Appearance="Secondary" Command="{Binding ShowPendingCommand}" Content="Buc_hungen anzeigen" DockPanel.Dock="Right"
+                                   ToolTip="Öffnet die Vormerkungen aus diesem Zeitraum. Der nächste Import bucht sie mit den Bankdaten; weicht der Betrag ab, ändern sich die Zahlen noch." />
+                        <ui:SymbolIcon Margin="0,0,10,0" Symbol="Clock24" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding PendingText}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+
+            <TabControl Margin="0,16,0,0" SelectedIndex="{Binding SelectedTab}">
+
+                <!--  ===== Cashflow =====  -->
+                <TabItem DataContext="{Binding Cashflow}" Header="Einnahmen &amp; Ausgaben">
+                    <StackPanel Margin="0,8,0,0">
+                        <Border Style="{StaticResource EmptyHint}" Visibility="{Binding HasData, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource PageSubtitle}" Text="Im gewählten Zeitraum gibt es keine Einnahmen oder Ausgaben." />
+                        </Border>
+
+                        <StackPanel Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
+                            <UniformGrid Columns="5">
+                                <Border Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Einnahmen" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding Income, Converter={StaticResource Money}}" />
+                                        <TextBlock DataContext="{Binding IncomeComparison}" Style="{StaticResource TrendText}" Text="{Binding Text}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Ausgaben" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding Expenses, Converter={StaticResource Money}}" />
+                                        <TextBlock DataContext="{Binding ExpenseComparison}" Style="{StaticResource TrendText}" Text="{Binding Text}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Überschuss" />
+                                        <TextBlock Style="{StaticResource SignedKpiValue}" Tag="{Binding Balance}" Text="{Binding Balance, Converter={StaticResource SignedMoney}}" />
+                                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}">
+                                            <Run Text="Sparquote " /><Run FontWeight="SemiBold" Text="{Binding SavingsRateText, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                                <Border Cursor="Hand" Style="{StaticResource KpiCard}"
+                                        ToolTip="Ausgaben in Kategorien, die als Fixkosten markiert sind. Klick zeigt diese Buchungen im gewählten Zeitraum (Suche kosten:fix).">
+                                    <Border.InputBindings>
+                                        <MouseBinding Command="{Binding ShowFixedCostsCommand}" MouseAction="LeftClick" />
+                                    </Border.InputBindings>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Fixkosten" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding FixedExpenses, Converter={StaticResource Money}}" />
+                                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}">
+                                            <Run FontWeight="SemiBold" Text="{Binding FixedShareText, Mode=OneWay}" /><Run Text=" der Ausgaben" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                                <Border Margin="0,0,0,12" Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Ø Ausgaben pro Monat" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding AverageExpenses, Converter={StaticResource Money}}" />
+                                        <TextBlock Margin="0,2,0,0" Cursor="Hand" Style="{StaticResource Caption}"
+                                                   ToolTip="Alle übrigen Ausgaben, auch ohne Kategorie. Klick zeigt diese Buchungen im gewählten Zeitraum (Suche kosten:var).">
+                                            <TextBlock.InputBindings>
+                                                <MouseBinding Command="{Binding ShowVariableCostsCommand}" MouseAction="LeftClick" />
+                                            </TextBlock.InputBindings>
+                                            <Run Text="variabel " /><Run Text="{Binding VariableExpenses, Converter={StaticResource Money}, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <ComboBox MinWidth="140" VerticalAlignment="Top" DockPanel.Dock="Right" ItemsSource="{Binding Granularities}"
+                                                  SelectedItem="{Binding SelectedGranularity}"
+                                                  ToolTip="Einteilung der Zeitachse in beiden Diagrammen: Tag, Woche (ab Montag), Monat, Quartal, Halbjahr oder Jahr. Angeschnittene Abschnitte am Rand zählen nur die Tage im Zeitraum." />
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding CashflowChartTitle}" />
+                                    </DockPanel>
+                                    <lvc:CartesianChart Series="{Binding CashflowSeries}" XAxes="{Binding CashflowMonthAxes}" YAxes="{Binding CashflowMoneyAxes}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Fixkosten und variable Kosten" />
+                                    <lvc:CartesianChart Height="240" Series="{Binding CostSeries}" XAxes="{Binding CostMonthAxes}" YAxes="{Binding CostMoneyAxes}" />
+                                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Text="Fixkosten sind Ausgaben in Kategorien, die unter Kategorien als Fixkosten markiert sind (Unterkategorien erben die Markierung). Ein Klick auf eine Säule zeigt die Buchungen dieser Art in diesem Abschnitt." />
+                                </StackPanel>
+                            </Border>
+
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="Größte Empfänger" />
+                                        <ItemsControl ItemTemplate="{StaticResource RankingTemplate}" ItemsSource="{Binding TopPayees}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="Größte Einnahmequellen" />
+                                        <ItemsControl ItemTemplate="{StaticResource RankingTemplate}" ItemsSource="{Binding TopPayers}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+
+                <!--  ===== Kategorien =====  -->
+                <TabItem DataContext="{Binding Categories}" Header="Kategorien">
+                    <StackPanel Margin="0,8,0,0">
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <RadioButton Content="A_usgaben" GroupName="CategoryDirection" IsChecked="{Binding ShowIncome, Converter={StaticResource InverseBool}}"
+                                         ToolTip="Zeigt, wie sich die Ausgaben des Zeitraums auf Kategorien verteilen." />
+                                <RadioButton Margin="12,0,0,0" Content="Ein_nahmen" GroupName="CategoryDirection" IsChecked="{Binding ShowIncome}"
+                                         ToolTip="Zeigt, wie sich die Einnahmen des Zeitraums auf Kategorien verteilen." />
+                            </StackPanel>
+                            <ui:Button Margin="0,0,16,0" Appearance="Secondary" Command="{Binding ShowCurrentLevelTransactionsCommand}"
+                                       Content="{Binding CurrentLevelText}" DockPanel.Dock="Right"
+                                       ToolTip="Öffnet alle Buchungen der angezeigten Kategorie einschließlich ihrer Unterkategorien im Zeitraum."
+                                       Visibility="{Binding CurrentLevelText, Converter={StaticResource HasValueToVisibility}}">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon Symbol="TextBulletListLtr24" />
+                                </ui:Button.Icon>
+                            </ui:Button>
+                            <!--  Brotkrumen: zurück zu übergeordneten Ebenen  -->
+                            <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding Crumbs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:Button Padding="6,2" Appearance="Transparent" BorderThickness="0"
+                                                       Command="{Binding DataContext.NavigateToCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                       CommandParameter="{Binding}" Content="{Binding Name}" FontWeight="SemiBold"
+                                                       ToolTip="Zu dieser Ebene zurückkehren" />
+                                            <TextBlock Margin="2,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="›" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
+
+                        <Border Style="{StaticResource EmptyHint}" Visibility="{Binding Rows.Count, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource PageSubtitle}" Text="Im gewählten Zeitraum gibt es hier keine Buchungen." />
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Visibility="{Binding Rows.Count, Converter={StaticResource HasValueToVisibility}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="340" />
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Grid VerticalAlignment="Top">
+                                    <lvc:PieChart Series="{Binding Series}" />
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding TotalLabel}" />
+                                        <TextBlock HorizontalAlignment="Center" FontSize="18" FontWeight="SemiBold" Text="{Binding Total, Converter={StaticResource Money}}" />
+                                        <TextBlock HorizontalAlignment="Center" FontSize="11" Style="{StaticResource Caption}" Text="{Binding RefundNote}"
+                                                   Visibility="{Binding RefundNote, Converter={StaticResource HasValueToVisibility}}" />
+                                    </StackPanel>
+                                </Grid>
+                                <ItemsControl Grid.Column="2" controls:HoverSync.HoveredItem="{Binding HoveredRow}" ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type rep:CategoryShareRow}">
+                                            <Button Command="{Binding DataContext.DrillDownCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource RowButton}">
+                                                <DockPanel>
+                                                    <ui:SymbolIcon Width="14" Margin="8,0,0,0" DockPanel.Dock="Right" FontSize="14" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                   Symbol="ChevronRight24" Visibility="{Binding Share.CanDrillDown, Converter={StaticResource BoolToVisibility}}" />
+                                                    <ui:Button Margin="8,0,0,0" Padding="4" Appearance="Transparent" BorderThickness="0" DockPanel.Dock="Right"
+                                                               Command="{Binding DataContext.ShowTransactionsCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                               CommandParameter="{Binding}" ToolTip="Buchungen dieser Kategorie im Zeitraum anzeigen">
+                                                        <ui:Button.Icon>
+                                                            <ui:SymbolIcon FontSize="14" Symbol="TextBulletListLtr24" />
+                                                        </ui:Button.Icon>
+                                                    </ui:Button>
+                                                    <TextBlock Width="64" DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding PercentText}" TextAlignment="Right"
+                                                               ToolTip="{Binding PercentToolTip}" />
+                                                    <TextBlock Margin="12,0,0,0" DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Share.Amount, Converter={StaticResource Money}}" />
+                                                    <TextBlock Width="64" Margin="0" DockPanel.Dock="Right" DataContext="{Binding Comparison}" Style="{StaticResource TrendText}"
+                                                               Text="{Binding Text}" TextAlignment="Right" ToolTip="{Binding DataContext.ComparisonToolTip, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    <Ellipse Fill="{Binding Color, Converter={StaticResource HexToBrush}}" Stroke="{Binding Color, Converter={StaticResource HexToBrush}}">
+                                                        <Ellipse.Style>
+                                                            <Style BasedOn="{StaticResource ColorDot}" TargetType="Ellipse">
+                                                                <Setter Property="StrokeThickness" Value="0" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsNetRefund}" Value="True">
+                                                                        <Setter Property="Fill" Value="Transparent" />
+                                                                        <Setter Property="StrokeThickness" Value="2" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Ellipse.Style>
+                                                    </Ellipse>
+                                                    <TextBlock Text="{Binding Share.Name}" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </Border>
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Klick auf eine Kategorie mit Pfeil zeigt ihre Unterkategorien, sonst ihre Buchungen; das Listen-Symbol zeigt immer die Buchungen im gewählten Zeitraum. Erstattungen mindern die Ausgaben ihrer Kategorie; Umbuchungen und Wertpapierkäufe zählen nicht." />
+                    </StackPanel>
+                </TabItem>
+
+                <!--  ===== Vermögen =====  -->
+                <TabItem DataContext="{Binding Wealth}" Header="Vermögen">
+                    <StackPanel Margin="0,8,0,0">
+                        <Border Style="{StaticResource EmptyHint}" Visibility="{Binding HasData, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource PageSubtitle}" Text="{Binding EmptyText}" TextWrapping="Wrap" />
+                        </Border>
+
+                        <StackPanel Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
+                            <UniformGrid Columns="3">
+                                <Border Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding EndText}" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding NetWorth, Converter={StaticResource Money}}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding StartText}" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding StartNetWorth, Converter={StaticResource Money}}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Margin="0,0,0,12" Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Veränderung im Zeitraum" />
+                                        <TextBlock Style="{StaticResource SignedKpiValue}" Tag="{Binding Change}" Text="{Binding Change, Converter={StaticResource SignedMoney}}" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding ChangePercentText}"
+                                                   Visibility="{Binding ChangePercentText, Converter={StaticResource HasValueToVisibility}}" />
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Vermögensentwicklung" />
+                                    <lvc:CartesianChart Height="340" Series="{Binding HistorySeries}" XAxes="{Binding MonthAxes}" YAxes="{Binding MoneyAxes}" />
+                                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Text="Stände je Tag (bis drei Monate) bzw. zum Monatsende. Vor dem Anfangsdatum eines Kontos wird aus älteren Buchungen zurückgerechnet; Depots ohne Kurs zum Stichtag zählen mit ihrem Einstand." />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <ComboBox MinWidth="220" DisplayMemberPath="Label" DockPanel.Dock="Right" ItemsSource="{Binding AllocationViews}"
+                                                  SelectedItem="{Binding SelectedAllocationView}"
+                                                  ToolTip="Gliederung der Aufteilung: nach Kontoart (Giro, Tagesgeld, Depot …), nach Anlageklasse (Aktien, Anleihen, Immobilien …) oder je einzelnem Konto bzw. Depot." />
+                                        <TextBlock Margin="0" VerticalAlignment="Center" Style="{StaticResource SectionTitle}" Text="Vermögensaufteilung am Ende des Zeitraums" />
+                                    </DockPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="340" />
+                                            <ColumnDefinition Width="24" />
+                                            <ColumnDefinition />
+                                        </Grid.ColumnDefinitions>
+                                        <lvc:PieChart VerticalAlignment="Top" Series="{Binding AllocationSeries}" />
+                                        <ItemsControl Grid.Column="2" Margin="0,8,0,0" controls:HoverSync.HoveredItem="{Binding HoveredAllocation}" ItemTemplate="{StaticResource ShareTemplate}"
+                                                      ItemsSource="{Binding Allocation}" />
+                                    </Grid>
+                                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" Text="Ohne Kredite und Konten mit negativem Saldo." />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Sparziel" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="16" />
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="16" />
+                                            <ColumnDefinition />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Margin="0,0,0,4" Style="{StaticResource Caption}" Text="Sparziel (€)" />
+                                            <ui:TextBox PlaceholderText="z. B. 50.000" Text="{Binding GoalAmountText, UpdateSourceTrigger=PropertyChanged}"
+                                                        ToolTip="Vermögen in €, das du erreichen möchtest. Die Prognose zeigt, wann es mit der angenommenen Sparrate und Rendite erreicht wird." />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Margin="0,0,0,4" Style="{StaticResource Caption}" Text="Sparrate pro Monat (€)" />
+                                            <ui:TextBox Text="{Binding MonthlySavingsText, UpdateSourceTrigger=PropertyChanged}"
+                                                        ToolTip="Vorbelegt mit dem durchschnittlichen Überschuss (Einnahmen minus Ausgaben) der letzten Monate – du kannst sie ändern." />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Margin="0,0,0,4" Style="{StaticResource Caption}" Text="Rendite pro Jahr (%)" />
+                                            <ui:TextBox Text="{Binding AnnualReturnText, UpdateSourceTrigger=PropertyChanged}"
+                                                        ToolTip="Angenommene gleichbleibende Rendite auf das Vermögen; 0 = keine." />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Margin="0,12,0,0" FontSize="15" FontWeight="SemiBold" Text="{Binding GoalResultText}" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" Text="{Binding GoalAssumptionsText}" TextWrapping="Wrap"
+                                               Visibility="{Binding GoalAssumptionsText, Converter={StaticResource HasValueToVisibility}}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+
+                <!--  ===== Depots =====  -->
+                <TabItem DataContext="{Binding Depots}" Header="Depots">
+                    <StackPanel Margin="0,8,0,0">
+                        <Border Style="{StaticResource EmptyHint}" Visibility="{Binding HasData, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource PageSubtitle}" Text="{Binding EmptyText}" TextWrapping="Wrap" />
+                        </Border>
+
+                        <StackPanel Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
+                            <UniformGrid Columns="5">
+                                <Border Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding EndText}" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding MarketValue, Converter={StaticResource Money}}" />
+                                        <TextBlock Style="{StaticResource Caption}">
+                                            <Run Text="Einstand" /> <Run Text="{Binding CostBasis, Converter={StaticResource Money}, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Style="{StaticResource Caption}">
+                                            <Run Text="unrealisiert" /> <Run Text="{Binding Gain, Converter={StaticResource SignedMoney}, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource KpiCard}"
+                                        ToolTip="Käufe und Einlieferungen samt Nebenkosten, abzüglich Verkaufserlösen und Auslieferungen. Dividenden fließen aufs Konto und zählen hier nicht.">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Netto eingezahlt" />
+                                        <TextBlock Style="{StaticResource SignedKpiValue}" Tag="{Binding NetInvested}" Text="{Binding NetInvested, Converter={StaticResource SignedMoney}}" />
+                                        <TextBlock Style="{StaticResource Caption}">
+                                            <Run Text="Depotwert" /> <Run Text="{Binding Change, Converter={StaticResource SignedMoney}, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource KpiCard}"
+                                        ToolTip="Veränderung des Depotwerts ohne das eingezahlte Geld – Kursgewinne und -verluste, realisiert oder nicht, nach Kauf- und Verkaufsgebühren.">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Kursentwicklung" />
+                                        <TextBlock Style="{StaticResource SignedKpiValue}" Tag="{Binding MarketGain}" Text="{Binding MarketGain, Converter={StaticResource SignedMoney}}" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding TimeWeightedText}"
+                                                   Visibility="{Binding TimeWeightedText, Converter={StaticResource HasValueToVisibility}}"
+                                                   ToolTip="Zeitgewichtete Rendite (TWR): nur die Wertentwicklung, unabhängig von Ein- und Auszahlungen – vergleichbar mit einem Index. Erscheint nur bei lückenloser Kurshistorie." />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource KpiCard}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Dividenden im Zeitraum" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding DividendsInPeriod, Converter={StaticResource Money}}" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="brutto" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Margin="0,0,0,12" Style="{StaticResource KpiCard}" ToolTip="Schaut immer von heute nach vorn – unabhängig vom gewählten Zeitraum.">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Caption}" Text="Prognose nächste 12 Monate" />
+                                        <TextBlock Style="{StaticResource KpiValue}" Text="{Binding DividendForecast, Converter={StaticResource Money}}" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="ab heute, brutto" />
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Depotwert und Einstand" />
+                                    <lvc:CartesianChart Series="{Binding ValueSeries}" XAxes="{Binding ValueMonthAxes}" YAxes="{Binding ValueMoneyAxes}" />
+                                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Text="{Binding HistoryCaption}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Dividenden und Ausschüttungen pro Jahr" />
+                                    <TextBlock Margin="0,-6,0,8" Style="{StaticResource Caption}" Text="Ganze Kalenderjahre, die der Zeitraum berührt." />
+                                    <lvc:CartesianChart Height="240" Series="{Binding DividendSeries}" XAxes="{Binding DividendYearAxes}" YAxes="{Binding DividendMoneyAxes}"
+                                                        Visibility="{Binding HasDividends, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="Keine Dividenden in diesen Jahren."
+                                               Visibility="{Binding HasDividends, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Text="Prognose: Ausschüttung je Stück der letzten zwölf Monate mal heutigem Bestand, brutto." />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+
+                <!--  ===== Budgets =====  -->
+                <TabItem DataContext="{Binding Budgets}" Header="Budgets">
+                    <StackPanel Margin="0,8,0,0">
+                        <DockPanel Margin="0,0,0,12">
+                            <ui:Button VerticalAlignment="Center" Appearance="Primary" Command="{Binding NewBudgetCommand}" Content="_Neues Budget" DockPanel.Dock="Right">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon Symbol="Add24" />
+                                </ui:Button.Icon>
+                            </ui:Button>
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding ElapsedText}" />
+                        </DockPanel>
+
+                        <Border Style="{StaticResource EmptyHint}" Visibility="{Binding Rows.Count, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock HorizontalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="Keine Budgets in diesem Zeitraum" />
+                                <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" Style="{StaticResource PageSubtitle}"
+                                           Text="Lege für Ausgabenkategorien einen monatlichen Rahmen fest – z. B. 400 € für Lebensmittel." />
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Visibility="{Binding Rows.Count, Converter={StaticResource HasValueToVisibility}}">
+                            <Border Margin="0,0,0,12" Padding="16,12" Style="{StaticResource Card}">
+                                <StackPanel>
+                                <TextBlock>
+                                    <Run Text="Ausgegeben " /><Run FontWeight="SemiBold" Text="{Binding TotalActual, Converter={StaticResource Money}, Mode=OneWay}" />
+                                    <Run Text=" von " /><Run FontWeight="SemiBold" Text="{Binding TotalPlanned, Converter={StaticResource Money}, Mode=OneWay}" />
+                                    <Run Text=" budgetiert" />
+                                </TextBlock>
+                                <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Text="Budget mal Anzahl der Monate im Zeitraum, angebrochene Monate anteilig. Der Zeitraum endet höchstens mit dem laufenden Monat." />
+                                </StackPanel>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding Rows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type rep:BudgetRow}">
+                                        <Border Margin="0,0,0,8" Padding="16,12" Style="{StaticResource Card}">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <ui:Button Command="{Binding DataContext.EditBudgetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                   Style="{StaticResource RowIconButton}" ToolTip="Bearbeiten">
+                                                            <ui:Button.Icon>
+                                                                <ui:SymbolIcon Symbol="Edit24" />
+                                                            </ui:Button.Icon>
+                                                        </ui:Button>
+                                                        <ui:Button Command="{Binding DataContext.DeleteBudgetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                   Style="{StaticResource RowIconButton}" ToolTip="Löschen">
+                                                            <ui:Button.Icon>
+                                                                <ui:SymbolIcon Symbol="Delete24" />
+                                                            </ui:Button.Icon>
+                                                        </ui:Button>
+                                                    </StackPanel>
+                                                    <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" DockPanel.Dock="Right">
+                                                        <Run FontWeight="SemiBold" Text="{Binding Actual, Converter={StaticResource Money}, Mode=OneWay}" />
+                                                        <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text=" von " />
+                                                        <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Planned, Converter={StaticResource Money}, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                    <Ellipse Fill="{Binding Color, Converter={StaticResource HexToBrush}}" Style="{StaticResource ColorDot}" />
+                                                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding View.CategoryPath}" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                                <ProgressBar x:Name="Bar" Height="6" Margin="0,8,0,4" Maximum="100" Value="{Binding Progress, Mode=OneWay}" />
+                                                <TextBlock x:Name="Remaining" Style="{StaticResource Caption}" Text="{Binding RemainingText}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding State}" Value="Tight">
+                                                <Setter TargetName="Bar" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="Exceeded">
+                                                <Setter TargetName="Bar" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                <Setter TargetName="Remaining" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+
+                <!--  ===== Wiederkehrende Zahlungen =====  -->
+                <TabItem DataContext="{Binding Recurring}" Header="Abos &amp; Verträge">
+                    <StackPanel Margin="0,8,0,0">
+                        <UniformGrid Columns="4">
+                            <Border Style="{StaticResource KpiCard}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Caption}" Text="Regelmäßige Ausgaben pro Monat" />
+                                    <TextBlock Style="{StaticResource KpiValue}" Text="{Binding MonthlyExpenses, Converter={StaticResource Money}}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource KpiCard}"
+                                    ToolTip="Daueraufträge von Girokonten auf eigene Konten (z. B. aufs Tagesgeld) und Wertpapier-Sparpläne, auf einen Monat umgerechnet. Zählen nicht zu den Ausgaben.">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Caption}" Text="Sparraten pro Monat" />
+                                    <TextBlock Style="{StaticResource KpiValue}" Text="{Binding MonthlySavings, Converter={StaticResource Money}}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource KpiCard}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Caption}" Text="Regelmäßige Einnahmen pro Monat" />
+                                    <TextBlock Style="{StaticResource KpiValue}" Text="{Binding MonthlyIncome, Converter={StaticResource Money}}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Margin="0,0,0,12" Style="{StaticResource KpiCard}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Caption}" Text="Abbuchungen in den nächsten 14 Tagen" />
+                                    <TextBlock Style="{StaticResource KpiValue}" Text="{Binding DueSoonCount}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Ausgaben" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Keine regelmäßigen Ausgaben erkannt."
+                                           Visibility="{Binding Expenses.Count, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                                <ItemsControl ItemTemplate="{StaticResource RecurringTemplate}" ItemsSource="{Binding Expenses}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Sparraten" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Keine Sparraten erkannt – regelmäßige Umbuchungen von einem Girokonto auf ein anderes eigenes Konto oder Wertpapier-Sparpläne erscheinen hier."
+                                           TextWrapping="Wrap"
+                                           Visibility="{Binding Savings.Count, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                                <ItemsControl ItemTemplate="{StaticResource RecurringTemplate}" ItemsSource="{Binding Savings}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Einnahmen" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Keine regelmäßigen Einnahmen erkannt."
+                                           Visibility="{Binding Incomes.Count, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                                <ItemsControl ItemTemplate="{StaticResource RecurringTemplate}" ItemsSource="{Binding Incomes}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Automatisch erkannt aus den Buchungen des Zeitraums (für Jahresbeiträge „Letzte 3 Jahre“ wählen): gleiche Gegenpartei auf demselben Konto, ähnlicher Betrag und regelmäßiger Abstand (mindestens drei Zahlungen). Sparraten sind regelmäßige Umbuchungen von den gewählten Girokonten auf andere Konten und Wertpapierkäufe (Umbuchungen zwischen zwei gewählten Girokonten zählen nicht). Beendete Verträge verschwinden, sobald eine Zahlung deutlich überfällig ist; archivierte Konten zählen nicht mit. Ein Klick auf einen Eintrag zeigt seine Buchungen." />
+                    </StackPanel>
+                </TabItem>
+
+                <!--  ===== Steuern =====  -->
+                <TabItem DataContext="{Binding Tax}" Header="Steuern">
+                    <StackPanel Margin="0,8,0,0">
+                        <DockPanel Margin="0,0,0,12">
+                            <ui:Button VerticalAlignment="Center" Command="{Binding ExportCsvCommand}" Content="Als CSV _speichern" DockPanel.Dock="Right"
+                                       ToolTip="Speichert die Steuer-Jahresübersicht des gewählten Jahres als CSV-Datei, z. B. für die Steuererklärung oder den Steuerberater.">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon Symbol="ArrowDownload24" />
+                                </ui:Button.Icon>
+                            </ui:Button>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="Steuerjahr" />
+                                <ComboBox MinWidth="100" ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}"
+                                          ToolTip="Kalenderjahr, für das die Steuerübersicht berechnet wird." />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Margin="0,0,0,12" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Orientierung für die Steuererklärung, keine Steuerberatung. Maßgeblich sind die Steuerbescheinigungen der Banken und deine Belege." />
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Steuerrelevante Kategorien" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Text="Keine Buchungen in steuerrelevanten Kategorien. Welche Kategorien dazugehören (z. B. Handwerker, Spenden), stellst du unter „Kategorien“ ein."
+                                           Visibility="{Binding Categories.Count, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                                <ItemsControl ItemsSource="{Binding Categories}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type rep:TaxCategoryRow}">
+                                            <Button Margin="-12,0" Command="{Binding DataContext.ShowTransactionsCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource RowButton}" ToolTip="Buchungen anzeigen">
+                                                <DockPanel>
+                                                    <TextBlock Margin="12,0,0,0" DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Amount, Converter={StaticResource Money}}" />
+                                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding KindText}" />
+                                                    <Ellipse Fill="{Binding Color, Converter={StaticResource HexToBrush}}" Style="{StaticResource ColorDot}" />
+                                                    <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ui:Button Appearance="Secondary" Command="{Binding ShowInterestCommand}" Content="Zi_nsbuchungen anzeigen" DockPanel.Dock="Right"
+                                               ToolTip="Öffnet die Buchungen der Zins-Kategorie im gewählten Jahr – sie bilden die Zinserträge der Übersicht."
+                                               Visibility="{Binding HasInterest, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Kapitalerträge" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding CapitalIncome}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type rep:TaxAmountRow}">
+                                            <StackPanel Margin="0,0,0,8">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Amount, Converter={StaticResource Money}}" />
+                                                    <TextBlock x:Name="Label" Margin="0,0,12,0" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                                <TextBlock Style="{StaticResource Caption}" Text="{Binding Hint}" TextWrapping="Wrap"
+                                                           Visibility="{Binding Hint, Converter={StaticResource HasValueToVisibility}}" />
+                                            </StackPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsTotal}" Value="True">
+                                                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Freistellungsauftrag" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Text="Kein Depot mit Bank angelegt. Freistellungsaufträge trägst du im Depot ein."
+                                           Visibility="{Binding Exemptions.Count, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                                <ItemsControl ItemsSource="{Binding Exemptions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type rep:TaxExemptionRow}">
+                                            <DockPanel Margin="0,0,0,8">
+                                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding Text}" />
+                                                <TextBlock Margin="0,0,12,0" FontWeight="SemiBold" Text="{Binding BankName}" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Edelmetall-Verkäufe" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Text="Keine Verkäufe von physischem Gold oder Silber in diesem Jahr."
+                                           Visibility="{Binding MetalSales.Count, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
+                                <ItemsControl ItemsSource="{Binding MetalSales}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type rep:PreciousMetalSaleRow}">
+                                            <DockPanel Margin="0,0,0,8">
+                                                <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding TaxableGain, Converter={StaticResource SignedMoney}}" />
+                                                <StackPanel Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Details}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Margin="0,4,0,0" FontWeight="SemiBold" Text="{Binding MetalSummary}"
+                                           Visibility="{Binding MetalSummary, Converter={StaticResource HasValueToVisibility}}" />
+                                <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Text="Ein Verkauf ist nach mehr als einem Jahr Haltedauer steuerfrei (FIFO, älteste Stücke zuerst). Angegeben ist der Gewinn des Teils innerhalb der Frist; Verluste mindern ihn. Ob die Freigrenze für private Veräußerungsgeschäfte greift, hängt auch von weiteren Geschäften ab." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </TabItem>
+
+                <!--  ===== Tags =====  -->
+                <TabItem DataContext="{Binding Tags}" Header="Tags">
+                    <StackPanel Margin="0,8,0,0">
+                        <Border Style="{StaticResource EmptyHint}" Visibility="{Binding HasData, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource PageSubtitle}" Text="Im gewählten Zeitraum gibt es keine Buchungen mit Tags." />
+                        </Border>
+
+                        <StackPanel Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Ausgaben und Einnahmen je Tag" />
+                                    <ItemsControl ItemTemplate="{StaticResource TagTemplate}" ItemsSource="{Binding Rows}" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       Text="Tags vergibst du an einer Buchung im Buchungsdialog. Ausgaben und Einnahmen richten sich wie im Reiter „Einnahmen &amp; Ausgaben“ nach der Kategorie; Umbuchungen und Wertpapierhandel zählen nicht mit. Eine Buchung mit mehreren Tags zählt bei jedem Tag voll – die Summen aller Tags ergeben deshalb nicht die Gesamtausgaben. Ein Klick auf einen Tag zeigt seine Buchungen." />
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+
+                <!--  Geldfluss  -->
+                <TabItem DataContext="{Binding MoneyFlow}" Header="Geldfluss">
+                    <StackPanel Margin="0,8,0,0">
+                        <Border Style="{StaticResource EmptyHint}" Visibility="{Binding HasData, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource PageSubtitle}" Text="Im gewählten Zeitraum gibt es weder Salden noch Bewegungen." />
+                        </Border>
+
+                        <StackPanel Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <ui:Button Margin="0,0,16,0" Appearance="Secondary" Command="{Binding ResetZoomCommand, ElementName=MoneyFlowChart}"
+                                                       Content="_Zoom zurücksetzen" ToolTip="Ganzes Diagramm zeigen (auch per Doppelklick ins Diagramm)."
+                                                       Visibility="{Binding IsZoomed, ElementName=MoneyFlowChart, Converter={StaticResource BoolToVisibility}}">
+                                                <ui:Button.Icon>
+                                                    <ui:SymbolIcon Symbol="ZoomFit24" />
+                                                </ui:Button.Icon>
+                                            </ui:Button>
+                                            <ui:ToggleSwitch Content="_Nur Bewegungen" IsChecked="{Binding OnlyMovements}"
+                                                             ToolTip="Anfangssaldo und Endbestand ausblenden – große Guthaben machen die Ausgaben sonst zu dünnen Bändern." />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="Woher das Geld kommt und wohin es fließt" />
+                                    </DockPanel>
+                                    <controls:SankeyChart x:Name="MoneyFlowChart" Height="560" Margin="0,8,0,0" Diagram="{Binding Diagram}" />
+                                </StackPanel>
+                            </Border>
+                            <ui:InfoBar Margin="0,8,0,0" IsClosable="False" IsOpen="{Binding HintsText, Converter={StaticResource HasValueToBool}}"
+                                        Message="{Binding HintsText}" Severity="Informational" Title="Hinweis" />
+                            <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       Text="Links Anfangssaldo, Einnahmen und Zuflüsse aus Umbuchungen, in der Mitte deine Konten, rechts die Ausgaben nach Kategorie (je Ebene eine Spalte), Umbuchungen auf andere Konten und der Endbestand. Je Konto gilt: Anfangssaldo + Zufluss = Abfluss + Endbestand. Kleine Kategorien sind zu „Sonstige“ zusammengefasst; der Tooltip nennt sie. Strg + Mausrad zoomt, Ziehen verschiebt, Doppelklick zeigt wieder alles." />
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
