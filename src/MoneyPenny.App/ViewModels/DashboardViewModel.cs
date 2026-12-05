@@ -63,6 +63,18 @@ public sealed partial class DashboardViewModel(
     [ObservableProperty]
     public partial CashflowSummary LastFullMonth { get; set; }
 
+    [ObservableProperty]
+    public partial IReadOnlyList<BreakdownRow> NetWorthToolTip { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BreakdownRow> IncomeToolTip { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BreakdownRow> ExpenseToolTip { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BreakdownRow> SavingsRateToolTip { get; set; } = [];
+
     /// <summary>Kachel „Verfügbar“; <c>null</c> ohne Girokonto – dann zeigt die Kachel wie früher die Einnahmen.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAvailable))]
@@ -89,10 +101,11 @@ public sealed partial class DashboardViewModel(
         Assets = data.Assets;
         Liabilities = data.Liabilities;
         CurrentMonth = data.CurrentMonth;
-        IncomeComparison = PeriodComparison.Of(data.CurrentMonth.Income, data.PreviousMonth.Income, higherIsGood: true, versus);
-        ExpenseComparison = PeriodComparison.Of(data.CurrentMonth.Expenses, data.PreviousMonth.Expenses, higherIsGood: false, versus);
+        IncomeComparison = PeriodComparison.Of(data.CurrentMonthToDate.Income, data.PreviousMonth.Income, higherIsGood: true, versus);
+        ExpenseComparison = PeriodComparison.Of(data.CurrentMonthToDate.Expenses, data.PreviousMonth.Expenses, higherIsGood: false, versus);
         LastFullMonth = data.LastFullMonth;
         SavingsRateText = MoneyFormat.Percent(data.LastFullMonth.SavingsRate);
+        ShowToolTips(data);
         ShowAvailable(data.Available, data.Upcoming, data.VariableSpending);
         UncategorizedCount = data.UncategorizedCount;
         HasAccounts = data.Accounts.Count > 0;
@@ -104,6 +117,19 @@ public sealed partial class DashboardViewModel(
         OnPropertyChanged(nameof(MonthName));
         OnPropertyChanged(nameof(LastFullMonthName));
         OnPropertyChanged(nameof(AvailableTitle));
+    }
+
+    private void ShowToolTips(DashboardData data)
+    {
+        var today = DateConversions.Today;
+        NetWorthToolTip = DashboardToolTips.NetWorth(data.Accounts, data.Depots);
+        IncomeToolTip = DashboardToolTips.MonthComparison("Einnahmen",
+            new(data.CurrentMonth.Income, data.CurrentMonthToDate.Income, data.PreviousMonth.Income), data.PreviousMonthRange, today,
+            higherIsGood: true);
+        ExpenseToolTip = DashboardToolTips.MonthComparison("Ausgaben",
+            new(data.CurrentMonth.Expenses, data.CurrentMonthToDate.Expenses, data.PreviousMonth.Expenses), data.PreviousMonthRange, today,
+            higherIsGood: false);
+        SavingsRateToolTip = DashboardToolTips.SavingsRate(data.LastFullMonth, LastFullMonthName);
     }
 
     private void ShowAvailable(AvailableMoney? available, UpcomingPaymentList upcoming, VariableSpendingEstimate? variableSpending)

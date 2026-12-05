@@ -82,6 +82,10 @@ public partial class App
         services.GetRequiredService<AppLock>().Start(main);
         ReportUpdateCopy(services);
         _ = services.GetRequiredService<PendingReminder>().CheckAsync();
+#if !DEBUG
+        // Entwicklungsstände haben keine Release-Version; geprüft wird dort nur über „Nach Updates suchen“.
+        _ = services.GetRequiredService<Infrastructure.Updates.UpdateChecker>().CheckOnStartupAsync();
+#endif
         services.GetRequiredService<Infrastructure.Receipts.ReceiptInbox>().Restart();
     }
 

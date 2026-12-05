@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using CommunityToolkit.Mvvm.Input;
 using MoneyPenny.App.Infrastructure;
+using MoneyPenny.App.ViewModels;
 using MoneyPenny.Domain.Reporting;
 
 namespace MoneyPenny.App.Controls;
@@ -108,11 +109,22 @@ public sealed class SankeyChart : Grid
             Data = SankeyView.Band(link.SourceTop, link.TargetTop, link.Thickness),
             Fill = new LinearGradientBrush(SankeyView.ColorOf(link.Source.Node.Color), SankeyView.ColorOf(link.Target.Node.Color), 0),
             Opacity = BandOpacity,
-            ToolTip = SankeyView.LinkToolTip(link),
+            ToolTip = BreakdownToolTip(SankeyView.LinkToolTip(link)),
         };
         band.MouseEnter += (_, _) => band.Opacity = BandHoverOpacity;
         band.MouseLeave += (_, _) => band.Opacity = BandOpacity;
         return band;
+    }
+
+    /// <summary>
+    /// Tooltip als Tabelle, so breit wie der Inhalt (Stil aus App.xaml); je Element ein eigener, weil ein ToolTip nur ein Ziel
+    /// haben kann.
+    /// </summary>
+    private static ToolTip BreakdownToolTip(IReadOnlyList<BreakdownRow> rows)
+    {
+        var toolTip = new ToolTip { Content = rows };
+        toolTip.SetResourceReference(StyleProperty, "CompactBreakdownToolTip");
+        return toolTip;
     }
 
     private static Rectangle NodeShape(SankeyNodeView node)
@@ -124,7 +136,7 @@ public sealed class SankeyChart : Grid
             Fill = new SolidColorBrush(SankeyView.ColorOf(node.Node.Node.Color)),
             RadiusX = 2,
             RadiusY = 2,
-            ToolTip = SankeyView.NodeToolTip(node.Node),
+            ToolTip = BreakdownToolTip(SankeyView.NodeToolTip(node.Node)),
         };
         Canvas.SetLeft(shape, node.Bounds.X);
         Canvas.SetTop(shape, node.Bounds.Y);
@@ -139,7 +151,7 @@ public sealed class SankeyChart : Grid
             FontSize = 12,
             MaxWidth = SankeyView.LabelSpace - 8,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            ToolTip = SankeyView.NodeToolTip(node.Node),
+            ToolTip = BreakdownToolTip(SankeyView.NodeToolTip(node.Node)),
         };
         text.Inlines.Add(new System.Windows.Documents.Run(node.Node.Node.Label));
         var amount = new System.Windows.Documents.Run("  " + MoneyFormat.Format(node.Node.Value)) { FontSize = 11 };

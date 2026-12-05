@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MoneyPenny.App.Infrastructure;
 using MoneyPenny.App.Infrastructure.Receipts;
 using MoneyPenny.App.Infrastructure.Security;
+using MoneyPenny.App.Infrastructure.Updates;
 using MoneyPenny.App.ViewModels;
 using MoneyPenny.App.ViewModels.Editors;
 using MoneyPenny.App.ViewModels.Reports;
@@ -45,6 +46,8 @@ internal static class AppServiceRegistration
         services.AddSingleton<EditorLauncher>();
         services.AddSingleton<AppNavigator>();
         services.AddSingleton<PendingReminder>();
+        services.AddSingleton(_ => new GitHubReleaseSource(GitHubReleaseSource.CreateHttpClient(AppVersion.Short)));
+        services.AddSingleton<UpdateChecker>();
         services.AddSingleton<WindowsOcrReader>();
         services.AddSingleton<IReceiptTextReader, ReceiptTextReader>();
         services.AddSingleton<IReceiptImagePreparer, WindowsReceiptImagePreparer>();

@@ -32,6 +32,18 @@ public sealed class AppSettings
     public string? ReceiptFolder { get; set; }
 
     public bool WatchReceiptFolder { get; set; }
+
+    /// <summary>Beim Start bei GitHub nach einer neuen Version fragen; <c>null</c> = noch nicht entschieden.</summary>
+    public bool? UpdateCheckAllowed { get; set; }
+
+    /// <summary>Der einmalige Hinweis „Nach Updates suchen?“ wurde gezeigt – auch wenn er unbeantwortet blieb.</summary>
+    public bool UpdateConsentAsked { get; set; }
+
+    /// <summary>Letzte erfolgreiche Abfrage; höchstens eine automatische am Tag.</summary>
+    public DateTime? LastUpdateCheckAt { get; set; }
+
+    /// <summary>Zuletzt gemeldete neue Version (z. B. "0.6.0") – dieselbe wird beim Start nicht noch einmal gemeldet.</summary>
+    public string? NotifiedVersion { get; set; }
 }
 
 /// <summary>

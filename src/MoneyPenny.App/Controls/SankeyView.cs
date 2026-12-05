@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using MoneyPenny.App.Infrastructure;
+using MoneyPenny.App.ViewModels;
 using MoneyPenny.Domain.Reporting;
 
 namespace MoneyPenny.App.Controls;
@@ -71,14 +72,36 @@ public static class SankeyView
         return geometry;
     }
 
-    public static string NodeToolTip(PlacedSankeyNode node) =>
-        $"{node.Node.Label}\n{MoneyFormat.Format(node.Value)}"
-        + (node.MergedLabels.Count > 0 ? $"\nZusammengefasst: {string.Join(", ", node.MergedLabels)}" : "");
+    /// <summary>Name als Überschrift, Betrag; zusammengefasste kleine Posten als Hinweis.</summary>
+    public static IReadOnlyList<BreakdownRow> NodeToolTip(PlacedSankeyNode node)
+    {
+        var rows = new List<BreakdownRow>
+        {
+            new(BreakdownRowKind.Header, node.Node.Label),
+            new(BreakdownRowKind.Item, "Betrag", MoneyFormat.Format(node.Value)),
+        };
+        if (node.MergedLabels.Count > 0)
+        {
+            rows.Add(new(BreakdownRowKind.Note, $"Zusammengefasst: {string.Join(", ", node.MergedLabels)}"));
+        }
+        return rows;
+    }
 
-    /// <summary>Betrag und Anteil am Quellknoten, z. B. „Girokonto → Wohnen · 900,00 € · 25 % von Girokonto“.</summary>
-    public static string LinkToolTip(SankeyLinkView link) =>
-        $"{link.Source.Node.Label} → {link.Target.Node.Label}\n{MoneyFormat.Format(link.Link.Value)}"
-        + (link.Source.Value > 0 ? $" · {link.Link.Value / link.Source.Value:P0} von {link.Source.Node.Label}" : "");
+    /// <summary>„Girokonto → Wohnen“, Betrag und Anteil am Quellknoten, z. B. „Anteil an Girokonto 25 %“.</summary>
+    public static IReadOnlyList<BreakdownRow> LinkToolTip(SankeyLinkView link)
+    {
+        var rows = new List<BreakdownRow>
+        {
+            new(BreakdownRowKind.Header, $"{link.Source.Node.Label} → {link.Target.Node.Label}"),
+            new(BreakdownRowKind.Item, "Betrag", MoneyFormat.Format(link.Link.Value)),
+        };
+        if (link.Source.Value > 0)
+        {
+            rows.Add(new(BreakdownRowKind.Item, $"Anteil an {link.Source.Node.Label}",
+                (link.Link.Value / link.Source.Value).ToString("P0", MoneyFormat.Culture)));
+        }
+        return rows;
+    }
 
     /// <summary>
     /// Neuer Zoom und Bildausschnitt, wenn um <paramref name="factor"/> gezoomt wird: Der Punkt unter dem Mauszeiger

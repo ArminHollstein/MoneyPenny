@@ -93,7 +93,7 @@ public sealed partial class DepotsViewModel(
     public partial PositionView? SelectedPosition { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(Summary), nameof(IrrText), nameof(SimpleReturnText), nameof(MissingPricesText), nameof(TimeWeightedText), nameof(TerCostText), nameof(TerCostToolTip))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(Summary), nameof(IrrText), nameof(SimpleReturnText), nameof(MissingPricesText), nameof(TimeWeightedText), nameof(TerCostText), nameof(ReturnToolTip), nameof(RealizedToolTip))]
     public partial DepotCardViewModel? SelectedDepot { get; set; }
 
     [ObservableProperty]
@@ -133,10 +133,12 @@ public sealed partial class DepotsViewModel(
     /// <summary>„TER ≈ 42,00 € / Jahr“ aus Depotwert × erfasster TER; leer, solange keine TER erfasst ist.</summary>
     public string? TerCostText => Summary is { HasTerCosts: true } s ? $"TER ≈ {MoneyFormat.Format(s.AnnualTerCosts)} / Jahr" : null;
 
-    public string? TerCostToolTip => Summary is { HasTerCosts: true } s
-        ? "Laufende Kosten der Fonds, ETFs und ETCs: aktueller Wert mal TER. Sie stecken im Kurs und werden nicht einzeln abgebucht."
-          + (s.PositionsWithoutTer > 0 ? $" Bei {s.PositionsWithoutTer} Position(en) fehlt die TER – die Summe ist unvollständig." : "")
-        : null;
+    public IReadOnlyList<BreakdownRow> ReturnToolTip =>
+        DepotToolTips.Return(Summary?.Irr, Summary?.SimpleReturn, Summary?.TimeWeighted);
+
+    public IReadOnlyList<BreakdownRow> RealizedToolTip => Summary is { } s
+        ? DepotToolTips.Realized(s.RealizedGain, s.Fees, s.HasTerCosts ? s.AnnualTerCosts : null, s.PositionsWithoutTer)
+        : [];
 
     public string? MissingPricesText => Summary?.PositionsWithoutPrice is > 0 and var n
         ? $"{n} Position(en) ohne Kurs – bewertet mit dem Einstand. Kurs über „Kurs erfassen“ nachtragen."

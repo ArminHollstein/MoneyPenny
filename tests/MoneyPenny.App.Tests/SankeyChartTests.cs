@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using MoneyPenny.App.Controls;
+using MoneyPenny.App.Infrastructure;
+using MoneyPenny.App.ViewModels;
 using MoneyPenny.Domain.Reporting;
 
 namespace MoneyPenny.App.Tests;
@@ -40,9 +42,21 @@ public class SankeyChartTests
     {
         var (nodes, links) = SankeyView.Arrange(Diagram(), 400, 200);
 
-        Assert.Equal("Giro → Wohnen\n60,00 € · 60 % von Giro", SankeyView.LinkToolTip(links.Single(l => l.Target.Node.Id == "Wohnen")));
-        Assert.Equal("Giro\n100,00 €", SankeyView.NodeToolTip(nodes.Single(n => n.Node.Node.Id == "Giro").Node));
+        Assert.Equal(
+        [
+            (BreakdownRowKind.Header, "Giro → Wohnen", null),
+            (BreakdownRowKind.Item, "Betrag", "60,00 €"),
+            (BreakdownRowKind.Item, "Anteil an Giro", 0.6m.ToString("P0", MoneyFormat.Culture)),
+        ], Rows(SankeyView.LinkToolTip(links.Single(l => l.Target.Node.Id == "Wohnen"))));
+        Assert.Equal(
+        [
+            (BreakdownRowKind.Header, "Giro", null),
+            (BreakdownRowKind.Item, "Betrag", "100,00 €"),
+        ], Rows(SankeyView.NodeToolTip(nodes.Single(n => n.Node.Node.Id == "Giro").Node)));
     }
+
+    private static IEnumerable<(BreakdownRowKind, string, string?)> Rows(IEnumerable<BreakdownRow> rows) =>
+        rows.Select(r => (r.Kind, r.Label, r.Amount));
 
     [Fact]
     public void ZoomAt_KeepsThePointUnderTheMouse_AndStaysWithinLimits()

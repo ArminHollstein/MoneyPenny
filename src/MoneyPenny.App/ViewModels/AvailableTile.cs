@@ -4,27 +4,6 @@ using MoneyPenny.Domain.Reporting;
 
 namespace MoneyPenny.App.ViewModels;
 
-public enum BreakdownRowKind
-{
-    /// <summary>Abschnittsüberschrift, fett, mit Abstand nach oben.</summary>
-    Header,
-
-    /// <summary>Normale Zeile: Text links, Betrag rechtsbündig.</summary>
-    Item,
-
-    /// <summary>Eingerückte Einzelzeile unter einer Summe, z. B. eine fällige Zahlung.</summary>
-    SubItem,
-
-    /// <summary>Ergebniszeile, fett.</summary>
-    Total,
-
-    /// <summary>Kleiner grauer Hinweis über die ganze Breite.</summary>
-    Note,
-}
-
-/// <summary>Eine Zeile in Kachel oder Tooltip: Text links, Betrag (schon formatiert) rechts.</summary>
-public sealed record BreakdownRow(BreakdownRowKind Kind, string Label, string? Amount = null);
-
 /// <summary>
 /// Inhalt der Dashboard-Kachel „Verfügbar“: wenige Wertezeilen in der Kachel, die ganze Rechnung als Tabelle im Tooltip –
 /// Saldo seit Monatsbeginn, was bis Monatsende noch fällig ist und die übliche variable Ausgabe.

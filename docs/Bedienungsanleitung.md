@@ -91,8 +91,11 @@ auch die, die schon wieder verschwunden sind.
 
 Fast jedes Feld, jede Auswahl und jede Schaltfläche hat eine **Kurzinfo**: Halte den Mauszeiger einen Moment darüber.
 Sie erklärt, wozu das Element gut ist und welche Werte erlaubt sind – etwa das Format eines Betrags, was ein leeres
-Feld bedeutet oder was ein Klick bewirkt. Auch Kennzahlen und Tabellenköpfe haben eine, z. B. die Formel hinter der
-Sparquote oder was in „Ø Einstand“ eingerechnet ist.
+Feld bedeutet oder was ein Klick bewirkt. Auch Tabellenköpfe haben eine, z. B. was in „Ø Einstand“ eingerechnet ist.
+
+Bei **Kennzahlen** zeigt die Kurzinfo die Rechnung als kleine Tabelle mit den aktuellen Zahlen: links die Posten, rechts
+die Beträge, darunter das Ergebnis – etwa bei Nettovermögen, Verfügbar, Ausgaben und Sparquote auf der Übersicht, bei
+Rendite und Realisiert im Depot und im Geldfluss-Diagramm. Graue Zeilen erklären den Wert darüber.
 
 Selbsterklärende Schaltflächen wie „Abbrechen“ oder „Speichern“ haben keine. Bei einigen deaktivierten Schaltflächen
 (z. B. „Löschen“ bei einer Systemkategorie) erklärt die Kurzinfo, warum sie nicht verfügbar sind.
@@ -123,10 +126,10 @@ Die Startseite zeigt auf einen Blick:
 
 | Bereich | Inhalt |
 |---|---|
-| Nettovermögen | Vermögen abzüglich Verbindlichkeiten (z. B. Kredite) |
+| Nettovermögen | Vermögen abzüglich Verbindlichkeiten (z. B. Kredite). Der Tooltip schlüsselt das Vermögen nach Kontoart und Depots auf |
 | Verfügbar | was von deinen **Girokonten** seit Monatsbeginn noch da ist: groß der heutige Saldo, darunter der Saldo zum Monatsende des Vormonats („Start“) und wie viel davon schon ausgegeben ist (auch als Balken). Gehalt, das Ende des Vormonats kam, steckt im Start – Anfang des Monats steht also nicht „0 € Einnahmen“ da. Der Tooltip zeigt die ganze Rechnung: Start + Einnahmen − Ausgaben − zurückgelegt (Umbuchungen auf Tagesgeld & Co.) − Wertpapiere = jetzt. Umbuchungen zwischen Girokonten zählen nicht. Darunter **noch fällig bis Monatsende**: erkannte regelmäßige Ausgaben der Girokonten (wie unter [Auswertungen › Abos & Verträge](#10-auswertungen)), deren Termin noch kommt oder in diesem Monat schon war, aber noch nicht gebucht ist – außerdem **Sparraten**: regelmäßige Umbuchungen von den Girokonten auf eigene Konten (z. B. monatlich aufs Tagesgeld) und Wertpapier-Sparpläne. Daneben steht, was danach **frei** bleibt. Umbuchungen zwischen zwei Girokonten gelten nicht als Sparrate. Gehalt und andere Einnahmen zählen dort bewusst nicht (das Gehalt am Monatsende ist für den Folgemonat), variable Ausgaben wie Lebensmittel auch nicht. Der Tooltip listet die Zahlungen, getrennt nach Ausgaben und Sparraten. Die letzte Zeile **voraussichtlich** zieht zusätzlich die üblichen variablen Ausgaben ab (Lebensmittel, Tanken … – alles ohne Fixkosten-Kategorie und ohne erkannte Abos): der Median der letzten 3 vollen Monate, umgelegt auf die restlichen Tage. Was du in diesem Monat schon ausgegeben hast, wird dabei nicht angerechnet – die Zahl ist bewusst vorsichtig. Fehlt einer der 3 Monate in den Daten, entfällt die Zeile. Ein **Klick** auf die Kachel öffnet Auswertungen › Abos & Verträge mit den letzten 3 Jahren (dem Zeitraum, aus dem die Kachel erkennt) – bei genau einem Girokonto nur für dieses; die Sparraten stehen dort in einem eigenen Abschnitt. Ohne Girokonto zeigt die Kachel die Einnahmen des Monats |
-| Ausgaben | Ausgaben aller Konten im laufenden Monat. Der Pfeil darunter vergleicht mit dem Vormonat bis zum selben Tag, z. B. „ggü. 1.–23. Okt.“ – so wird ein laufender Monat nicht mit einem vollen verglichen |
-| Sparquote | Sparquote und Bilanz des **letzten vollständigen Monats** – der laufende ist erst am Monatsende aussagekräftig |
+| Ausgaben | Ausgaben aller Konten im laufenden Monat, auch schon gebuchte mit späterem Datum. Der Pfeil darunter vergleicht den Monat **bis heute** mit dem Vormonat bis zum selben Tag, z. B. „ggü. 1.–23. Okt.“ – so wird ein laufender Monat nicht mit einem vollen verglichen, und eine vorausdatierte Miete verfälscht den Vergleich nicht. Der Tooltip zeigt beide Zeiträume, die Veränderung und – falls abweichend – den ganzen Monat |
+| Sparquote | Sparquote und Bilanz des **letzten vollständigen Monats** – der laufende ist erst am Monatsende aussagekräftig. Der Tooltip rechnet vor: Einnahmen − Ausgaben = Bilanz, Sparquote = Bilanz ÷ Einnahmen |
 | Hinweis „Jetzt zuordnen“ | erscheint, wenn Buchungen noch keine Kategorie haben – sie fehlen sonst in den Auswertungen |
 | Kontostände | alle Konten mit Saldo einschließlich [Vormerkungen](#vormerkungen), bei Vormerkungen darunter „davon vorgemerkt“; **Alle anzeigen** führt zu den Konten |
 | Letzte Buchungen | die neuesten Buchungen |
@@ -619,11 +622,11 @@ aus dem Auszug lassen sich übernehmen.
 | Depotwert | aktueller Wert aller Positionen |
 | Einstand | was du für die Positionen bezahlt hast |
 | Unrealisiert | Gewinn/Verlust der noch gehaltenen Positionen |
-| Realisiert (Verkäufe) | Gewinn/Verlust aus Verkäufen |
+| Realisiert (Verkäufe) | Gewinn/Verlust aus Verkäufen. Der Tooltip nennt dazu die Gebühren und die laufenden Fondskosten (TER) |
 | Gebühren, Dividenden | dieses Jahr und gesamt |
-| Rendite p. a. (IRR) | geldgewichtete Rendite pro Jahr – berücksichtigt, wann wie viel investiert war |
+| Rendite p. a. (IRR) | geldgewichtete Rendite pro Jahr – berücksichtigt, wann wie viel investiert war. Der Tooltip stellt IRR, einfache und zeitgewichtete Rendite mit Wert und Bedeutung untereinander |
 | zeitgewichtet | darunter: Rendite nur aus der Wertentwicklung der Anlagen, unabhängig davon, wann du Geld eingezahlt hast – vergleichbar mit einem Index oder Fonds (ab einem Jahr als „p. a.“). Erscheint nur bei lückenloser Kurshistorie: Jede gehaltene Position braucht an jedem Bewertungstag einen Kurs, der höchstens 10 Tage alt ist (**Kurshistorie laden** hilft) |
-| TER ≈ … / Jahr | laufende Kosten der Fonds, ETFs und ETCs: Wert mal TER. Erscheint, sobald bei einem Wertpapier die TER erfasst ist; fehlt sie bei Positionen, weist der Tooltip darauf hin |
+| TER ≈ … / Jahr | laufende Kosten der Fonds, ETFs und ETCs: Wert mal TER. Erscheint, sobald bei einem Wertpapier die TER erfasst ist; fehlt sie bei Positionen, weist der Tooltip der Kachel darauf hin |
 
 ### Positionen
 
@@ -791,7 +794,7 @@ dargestellt) oder seine Bewegungen nicht zum Saldo passen.
   sonst zu dünnen Bändern.
 - **Zoom:** **Strg + Mausrad** über dem Diagramm vergrößert um den Mauszeiger (das Mausrad allein scrollt die Seite); kleine Knoten bekommen dann ihre Beschriftung. Ziehen
   verschiebt den Ausschnitt, Doppelklick oder **Zoom zurücksetzen** zeigt wieder alles.
-- Tooltips nennen Betrag und Anteil, z. B. „Girokonto → Wohnen · 900,00 € · 28 % von Girokonto“.
+- Tooltips nennen Betrag und Anteil, z. B. bei „Girokonto → Wohnen“: Betrag 900,00 €, Anteil an Girokonto 28 %.
 - Kontenauswahl und Zeitraum gelten wie in den anderen Reitern; ein Zeitraum, der in der Zukunft endet, reicht bis heute.
 
 ### Steuern
@@ -879,7 +882,25 @@ sie sind; ein Format gilt für neu eingelesene.
 | Automatisch sperren | sperrt MoneyPenny nach 5, 15 oder 30 Minuten ohne Eingabe – und immer, wenn Windows gesperrt wird |
 | Auffällige Buchungen beim Import | ab welchem Betrag eine Ausgabe ohne Vergleichswerte nach dem Import als ungewöhnlich hoch gemeldet wird (250 bis 5.000 €, Standard 500 €) |
 | Kurse online abrufen | erlaubt den Kursabruf bei Lang & Schwarz. Übertragen werden nur die ISINs deiner Wertpapiere – keine Stückzahlen, Beträge oder Kontodaten |
+| Beim Start nach Updates suchen | erlaubt MoneyPenny, beim Start bei GitHub nach einer neuen Version zu fragen (siehe [Updates](#updates)) |
 | Passwort ändern | aktuelles und zweimal das neue Passwort eingeben |
+
+### Updates
+
+MoneyPenny kann beim Start nachsehen, ob es eine neue Version gibt. Beim ersten Start fragt es einmal in der Glocke
+**Nach Updates suchen?** – mit **Erlauben** schaltest du die Suche ein, ohne Antwort bleibt sie aus. Später änderst du das
+unter **Sicherheit → Beim Start nach Updates suchen**.
+
+- Gefragt wird höchstens einmal am Tag bei GitHub. Übertragen werden nur die Anfrage und die Programmversion, **keine deiner
+  Daten**. Ohne Internet passiert nichts – es gibt keine Fehlermeldung.
+- Eine neue Version meldet die Glocke einmal: **Neue Version 0.6.0**. **Herunterladen** öffnet die Release-Seite im Browser.
+- **Nach Updates suchen** ganz unten in den Einstellungen fragt sofort nach – auch wenn die Suche beim Start aus ist – und
+  meldet auch, wenn MoneyPenny aktuell ist.
+
+**Update installieren:** Auf der Release-Seite die `MoneyPenny-<Version>-Setup.exe` laden und starten; sie installiert über
+die vorhandene Version. Die Daten bleiben erhalten – ändert sich mit dem Update die Datenbank, legt MoneyPenny vorher selbst
+eine Sicherung an. Windows SmartScreen warnt, weil das Programm nicht signiert ist: **Weitere Informationen › Trotzdem
+ausführen**. MoneyPenny installiert nie selbst etwas.
 
 ### Banken
 

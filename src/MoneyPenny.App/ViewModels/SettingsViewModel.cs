@@ -36,6 +36,7 @@ public sealed partial class SettingsViewModel(
     Infrastructure.Receipts.ReceiptInbox receiptInbox,
     Application.Receipts.ReceiptService receipts,
     Application.Receipts.ReceiptProfileService receiptProfiles,
+    Infrastructure.Updates.UpdateChecker updates,
     DialogService dialogs) : PageViewModel(dialogs)
 {
     private const int MinimumPasswordLength = 8;
@@ -192,6 +193,7 @@ public sealed partial class SettingsViewModel(
         SelectedUnusualThreshold = UnusualThresholdOptions.FirstOrDefault(o => o.Value == settings.Current.UnusualAmountThreshold)
                                    ?? new Option<decimal>(settings.Current.UnusualAmountThreshold, $"ab {MoneyFormat.Format(settings.Current.UnusualAmountThreshold)}");
         OnlinePricesAllowed = settings.Current.OnlinePricesAllowed;
+        UpdateCheckAllowed = settings.Current.UpdateCheckAllowed == true;
         ReceiptFolder = settings.Current.ReceiptFolder;
         WatchReceiptFolder = settings.Current.WatchReceiptFolder;
         await LoadStorageAsync();
@@ -214,6 +216,23 @@ public sealed partial class SettingsViewModel(
             themes.Apply(value.Value);
         }
     }
+
+    /// <summary>Beim Start bei GitHub nach einer neuen Version fragen (dabei gehen nur Anfrage und Programmversion hinaus).</summary>
+    [ObservableProperty]
+    public partial bool UpdateCheckAllowed { get; set; }
+
+    partial void OnUpdateCheckAllowedChanged(bool value)
+    {
+        if (value != (settings.Current.UpdateCheckAllowed == true))
+        {
+            settings.Current.UpdateCheckAllowed = value;
+            settings.Save();
+        }
+    }
+
+    /// <summary>Sofort nachsehen – auch bei ausgeschalteter Automatik; der Klick ist die Einwilligung für diesen Abruf.</summary>
+    [RelayCommand]
+    private Task CheckForUpdatesAsync() => updates.CheckNowAsync();
 
     partial void OnOnlinePricesAllowedChanged(bool value)
     {

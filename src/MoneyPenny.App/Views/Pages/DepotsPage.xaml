@@ -234,8 +234,10 @@
                             <TextBlock Style="{StaticResource Caption}" Text="{Binding Summary.UnrealizedGainPercent, StringFormat={}{0:P1}}" />
                         </StackPanel>
                     </Border>
-                    <Border Grid.Column="4" Padding="16,12" Style="{StaticResource Card}"
-                            ToolTip="Gewinn bzw. Verlust aus Verkäufen: Erlös minus Gebühren minus anteiligem Einstand der verkauften Stücke. Darunter die insgesamt gezahlten Gebühren und, sofern bekannt, die laufenden Fondskosten (TER) pro Jahr.">
+                    <Border Grid.Column="4" Padding="16,12" Style="{StaticResource Card}" ToolTipService.ShowDuration="60000">
+                        <Border.ToolTip>
+                            <ToolTip Content="{Binding RealizedToolTip}" Style="{StaticResource BreakdownToolTip}" />
+                        </Border.ToolTip>
                         <StackPanel>
                             <TextBlock Style="{StaticResource Caption}" Text="Realisiert (Verkäufe)" />
                             <TextBlock FontSize="20" Margin="0,4,0,0" Style="{StaticResource AmountText}" Tag="{Binding Summary.RealizedGain}"
@@ -243,7 +245,7 @@
                             <TextBlock Style="{StaticResource Caption}">
                                 <Run Text="Gebühren " /><Run Text="{Binding Summary.Fees, Converter={StaticResource Money}, Mode=OneWay}" />
                             </TextBlock>
-                            <TextBlock Style="{StaticResource Caption}" Text="{Binding TerCostText}" ToolTip="{Binding TerCostToolTip}"
+                            <TextBlock Style="{StaticResource Caption}" Text="{Binding TerCostText}"
                                        Visibility="{Binding TerCostText, Converter={StaticResource HasValueToVisibility}}" />
                         </StackPanel>
                     </Border>
@@ -257,8 +259,10 @@
                             </TextBlock>
                         </StackPanel>
                     </Border>
-                    <Border Grid.Column="8" Padding="16,12" Style="{StaticResource Card}"
-                            ToolTip="IRR: geldgewichtete Rendite pro Jahr – berücksichtigt, wann wie viel investiert war. Einfach: Gesamtgewinn inkl. Dividenden geteilt durch das eingesetzte Kapital. Zeitgewichtet (TWR): nur die Wertentwicklung der Anlagen, unabhängig von Ein- und Auszahlungen – vergleichbar mit einem Index; erscheint nur bei lückenloser Kurshistorie.">
+                    <Border Grid.Column="8" Padding="16,12" Style="{StaticResource Card}" ToolTipService.ShowDuration="60000">
+                        <Border.ToolTip>
+                            <ToolTip Content="{Binding ReturnToolTip}" Style="{StaticResource BreakdownToolTip}" />
+                        </Border.ToolTip>
                         <StackPanel>
                             <TextBlock Style="{StaticResource Caption}" Text="Rendite p. a. (IRR)" />
                             <TextBlock Style="{StaticResource KpiValue}" Text="{Binding IrrText}" />

@@ -35,6 +35,9 @@ public sealed record DashboardData(
     /// <summary>Zeitraum, aus dem <see cref="PreviousMonth"/> berechnet ist: der Vormonat bis zum selben Tag wie heute.</summary>
     public DateRange PreviousMonthRange { get; init; }
 
+    /// <summary>Laufender Monat bis heute – Gegenstück zu <see cref="PreviousMonth"/>; ohne vorausdatierte Buchungen.</summary>
+    public CashflowSummary CurrentMonthToDate { get; init; }
+
     /// <summary>Was vom Saldo der Girokonten zu Monatsbeginn noch da ist; <c>null</c> ohne Girokonto.</summary>
     public AvailableMoney? Available { get; init; }
 
@@ -89,6 +92,7 @@ public sealed class DashboardService(IUnitOfWorkFactory uowFactory)
         {
             Depots = depots,
             PreviousMonthRange = previousMonth,
+            CurrentMonthToDate = CashflowCalculator.Summarize(await uow.Transactions.GetCashflowItemsAsync(new DateRange(monthStart, today), ct)),
             Available = await GetAvailableMoneyAsync(uow, accounts, balances, monthStart, ct),
             Upcoming = forecast.Upcoming,
             VariableSpending = forecast.VariableSpending,

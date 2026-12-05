@@ -10,50 +10,6 @@
     d:DataContext="{d:DesignInstance vm:DashboardViewModel}"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     mc:Ignorable="d">
-    <Page.Resources>
-        <!--  Zeile der Kachel „Verfügbar“ und ihres Tooltips: Text links, Betrag rechtsbündig; Darstellung je Zeilenart  -->
-        <DataTemplate x:Key="BreakdownRow" DataType="{x:Type vm:BreakdownRow}">
-            <Border x:Name="Row" Margin="0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="Label" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="Amount" Grid.Column="1" Margin="16,0,0,0" Text="{Binding Amount}" TextAlignment="Right" />
-                </Grid>
-            </Border>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Kind}" Value="Header">
-                    <Setter TargetName="Row" Property="Margin" Value="0,10,0,3" />
-                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
-                    <Setter TargetName="Label" Property="Grid.ColumnSpan" Value="2" />
-                    <Setter TargetName="Label" Property="TextTrimming" Value="None" />
-                    <Setter TargetName="Label" Property="TextWrapping" Value="Wrap" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Kind}" Value="SubItem">
-                    <Setter TargetName="Label" Property="Margin" Value="14,0,0,0" />
-                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <Setter TargetName="Amount" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Kind}" Value="Total">
-                    <Setter TargetName="Row" Property="BorderThickness" Value="0,1,0,0" />
-                    <Setter TargetName="Row" Property="Padding" Value="0,3,0,0" />
-                    <Setter TargetName="Row" Property="Margin" Value="0,3,0,1" />
-                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
-                    <Setter TargetName="Amount" Property="FontWeight" Value="SemiBold" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Kind}" Value="Note">
-                    <Setter TargetName="Row" Property="Margin" Value="0,10,0,0" />
-                    <Setter TargetName="Label" Property="Grid.ColumnSpan" Value="2" />
-                    <Setter TargetName="Label" Property="TextTrimming" Value="None" />
-                    <Setter TargetName="Label" Property="TextWrapping" Value="Wrap" />
-                    <Setter TargetName="Label" Property="FontSize" Value="11" />
-                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-                </DataTrigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
-    </Page.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="36,12,36,36">
 
@@ -111,7 +67,10 @@
                 </Grid.ColumnDefinitions>
 
                 <Border Padding="24,20" Background="{StaticResource HeroGradient}" CornerRadius="14"
-                        ToolTip="Nettovermögen = Vermögen minus Verbindlichkeiten. Vermögen: Kontostände (ohne Kredite) und Depotwerte zum letzten Kurs. Verbindlichkeiten: Kredite und andere Schuldkonten. Archivierte Konten zählen nicht mit.">
+                        ToolTipService.ShowDuration="60000">
+                    <Border.ToolTip>
+                        <ToolTip Content="{Binding NetWorthToolTip}" Style="{StaticResource BreakdownToolTip}" />
+                    </Border.ToolTip>
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="24" Opacity="0.35" ShadowDepth="6" Color="#4F46E5" />
                     </Border.Effect>
@@ -141,11 +100,7 @@
                         ToolTipService.ShowDuration="60000"
                         Visibility="{Binding HasAvailable, Converter={StaticResource BoolToVisibility}}">
                     <Button.ToolTip>
-                        <!--  WPF-UI begrenzt Tooltips schmal – ohne eigene MaxWidth fiele die Betragsspalte weg  -->
-                        <ToolTip MaxWidth="480">
-                            <ItemsControl Width="420" Focusable="False" ItemTemplate="{StaticResource BreakdownRow}"
-                                          ItemsSource="{Binding AvailableTile.ToolTipRows}" />
-                        </ToolTip>
+                        <ToolTip Content="{Binding AvailableTile.ToolTipRows}" Style="{StaticResource BreakdownToolTip}" />
                     </Button.ToolTip>
                     <StackPanel>
                         <DockPanel>
@@ -163,8 +118,11 @@
                     </StackPanel>
                 </Button>
                 <Border Grid.Column="2" Style="{StaticResource Card}"
-                        ToolTip="Summe aller Einnahmen im laufenden Monat. Umbuchungen und Wertpapiergeschäfte zählen nicht mit. Der Vergleich nennt die Veränderung zum gleichen Zeitraum des Vormonats."
+                        ToolTipService.ShowDuration="60000"
                         Visibility="{Binding Available, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+                    <Border.ToolTip>
+                        <ToolTip Content="{Binding IncomeToolTip}" Style="{StaticResource BreakdownToolTip}" />
+                    </Border.ToolTip>
                     <StackPanel>
                         <DockPanel>
                             <Border Width="32" Height="32" Background="{DynamicResource SystemFillColorSuccessBackgroundBrush}" CornerRadius="10" DockPanel.Dock="Left">
@@ -179,7 +137,10 @@
                 </Border>
 
                 <Border Grid.Column="4" Style="{StaticResource Card}"
-                        ToolTip="Summe aller Ausgaben im laufenden Monat. Umbuchungen und Wertpapiergeschäfte zählen nicht mit. Der Vergleich nennt die Veränderung zum gleichen Zeitraum des Vormonats; weniger Ausgaben sind grün.">
+                        ToolTipService.ShowDuration="60000">
+                    <Border.ToolTip>
+                        <ToolTip Content="{Binding ExpenseToolTip}" Style="{StaticResource BreakdownToolTip}" />
+                    </Border.ToolTip>
                     <StackPanel>
                         <DockPanel>
                             <Border Width="32" Height="32" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" CornerRadius="10" DockPanel.Dock="Left">
@@ -194,7 +155,10 @@
                 </Border>
 
                 <Border Grid.Column="6" Style="{StaticResource Card}"
-                        ToolTip="Sparquote = (Einnahmen − Ausgaben) ÷ Einnahmen im letzten vollständigen Monat – der laufende ist noch nicht vorbei. Bilanz: Einnahmen minus Ausgaben in €. Ohne Einnahmen wird keine Quote berechnet.">
+                        ToolTipService.ShowDuration="60000">
+                    <Border.ToolTip>
+                        <ToolTip Content="{Binding SavingsRateToolTip}" Style="{StaticResource BreakdownToolTip}" />
+                    </Border.ToolTip>
                     <StackPanel>
                         <DockPanel>
                             <Border Width="32" Height="32" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="10" DockPanel.Dock="Left">

@@ -388,6 +388,21 @@ public class ServiceIntegrationTests
     }
 
     [Fact]
+    public async Task Dashboard_ComparesMonthToDate_WithoutPostdatedBookings()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var giro = await db.CreateAccountAsync("Giro", 1000m);
+        var service = new TransactionService(db.Factory);
+        await service.SaveAsync(Booking(giro, -100m, categoryId: await CategoryId(db, "Miete")));
+        await service.SaveAsync(Booking(giro, -700m, categoryId: await CategoryId(db, "Miete"), date: new DateOnly(2026, 11, 30)));
+
+        var dashboard = await new DashboardService(db.Factory).GetAsync(new DateOnly(2026, 11, 16));
+
+        Assert.Equal(800m, dashboard.CurrentMonth.Expenses);
+        Assert.Equal(100m, dashboard.CurrentMonthToDate.Expenses);
+    }
+
+    [Fact]
     public async Task Dashboard_LeavesOutArchivedAccountsAndTheirBookings()
     {
         await using var db = await TestDatabase.CreateAsync();

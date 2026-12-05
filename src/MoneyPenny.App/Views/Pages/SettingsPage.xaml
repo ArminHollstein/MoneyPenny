@@ -177,6 +177,21 @@
                                  ToolTip="Erlaubt „Kurse aktualisieren“ im Depot, bei Lang &amp; Schwarz anzufragen. Übertragen werden nur ISINs. Ausgeschaltet bleiben nur manuell erfasste Kurse." />
             </ui:CardControl>
 
+            <ui:CardControl Margin="0,8,0,0">
+                <ui:CardControl.Icon>
+                    <ui:SymbolIcon Symbol="ArrowSync24" />
+                </ui:CardControl.Icon>
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Text="Beim Start nach Updates suchen" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Sieht höchstens einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und meldet sie in der Glocke. Übertragen werden nur die Anfrage und die Programmversion – keine deiner Daten. Installiert wird nichts automatisch." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding UpdateCheckAllowed}"
+                                 ToolTip="Erlaubt MoneyPenny, beim Start bei GitHub nach einer neuen Version zu fragen. Ausgeschaltet sucht es nur, wenn du unten auf „Nach Updates suchen“ klickst." />
+            </ui:CardControl>
+
             <TextBlock Margin="0,20,0,10" FontWeight="SemiBold" Text="Passwort ändern" />
             <Border Style="{StaticResource Card}">
                 <StackPanel MaxWidth="420" HorizontalAlignment="Left">
@@ -288,10 +303,18 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock Margin="0,28,0,0" Style="{StaticResource Caption}">
-                <Run Text="MoneyPenny " /><Run Text="{Binding Version, Mode=OneWay}" />
-                <Run Text=" · Alle Daten bleiben lokal auf diesem Rechner." />
-            </TextBlock>
+            <DockPanel Margin="0,28,0,0">
+                <ui:Button Margin="16,0,0,0" Command="{Binding CheckForUpdatesCommand}" Content="Nach _Updates suchen" DockPanel.Dock="Right"
+                           ToolTip="Fragt jetzt bei GitHub nach einer neuen Version – auch wenn die Suche beim Start ausgeschaltet ist. Übertragen werden nur die Anfrage und die Programmversion.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="ArrowSync24" />
+                    </ui:Button.Icon>
+                </ui:Button>
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}">
+                    <Run Text="MoneyPenny " /><Run Text="{Binding Version, Mode=OneWay}" />
+                    <Run Text=" · Alle Daten bleiben lokal auf diesem Rechner." />
+                </TextBlock>
+            </DockPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>
