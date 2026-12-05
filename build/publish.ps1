@@ -11,6 +11,8 @@
     Ergebnis unter artifacts\:
       publish\win-x64\MoneyPenny.exe
       publish\win-x64\Bedienungsanleitung.pdf   (nur mit Pandoc und Edge/Chrome, siehe make-manual-pdf.ps1)
+      publish\win-x64\THIRD-PARTY-NOTICES.txt   (Lizenzen der Bibliotheken, siehe make-third-party-notices.ps1)
+      publish\win-x64\LICENSE.txt               (MIT-Lizenz von MoneyPenny)
       MoneyPenny-<Version>-win-x64.zip
       MoneyPenny-<Version>-Setup.exe     (nur mit Inno Setup 6: winget install JRSoftware.InnoSetup)
 #>
@@ -55,6 +57,11 @@ try {
 catch {
     Write-Host "Bedienungsanleitung übersprungen: $($_.Exception.Message) - der Menuepunkt Hilfe in der App meldet dann, dass sie fehlt." -ForegroundColor Yellow
 }
+
+# Lizenzen gehören zu jeder Weitergabe der Exe: Zip und Installer nehmen alles aus dem Veröffentlichungsordner mit.
+Write-Host "`n==> Lizenzhinweise" -ForegroundColor Cyan
+& (Join-Path $PSScriptRoot 'make-third-party-notices.ps1') -OutputPath (Join-Path $publishDir 'THIRD-PARTY-NOTICES.txt')
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $publishDir 'LICENSE.txt')
 
 $zip = Join-Path $artifacts "MoneyPenny-$Version-win-x64.zip"
 Write-Host "`n==> Portables Zip" -ForegroundColor Cyan

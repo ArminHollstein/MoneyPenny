@@ -17,7 +17,7 @@ public sealed record RankingRow(string Name, decimal Amount, int Count, double S
     public string CountText => Count == 1 ? "1 Buchung" : $"{Count} Buchungen";
 }
 
-/// <summary>Einnahmen, Ausgaben, Sparquote und Fixkosten im gewählten Zeitraum, mit Vorjahresvergleich.</summary>
+/// <summary>Einnahmen, Ausgaben, Sparquote, Anlagequote und Fixkosten im gewählten Zeitraum, mit Vorjahresvergleich.</summary>
 public sealed partial class CashflowReportViewModel(CashflowReportService reports, AppNavigator navigator, DialogService dialogs) : PageViewModel(dialogs)
 {
     private const string VersusPreviousYear = "ggü. Vorjahreszeitraum";
@@ -55,6 +55,14 @@ public sealed partial class CashflowReportViewModel(CashflowReportService report
 
     [ObservableProperty]
     public partial string SavingsRateText { get; set; } = "–";
+
+    /// <summary>Anteil der Einnahmen, der auf Anlagekonten und ins Depot geflossen ist.</summary>
+    [ObservableProperty]
+    public partial string InvestedRateText { get; set; } = "–";
+
+    /// <summary>Rechnung der Kachel „Überschuss“: Sparquote und was davon wohin angelegt wurde.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<BreakdownRow> BalanceToolTip { get; set; } = [];
 
     [ObservableProperty]
     public partial decimal FixedExpenses { get; set; }
@@ -114,6 +122,10 @@ public sealed partial class CashflowReportViewModel(CashflowReportService report
         IncomeComparison = CompareWithPreviousYear(report.Total.Income, report.PreviousYear?.Income, higherIsGood: true);
         ExpenseComparison = CompareWithPreviousYear(report.Total.Expenses, report.PreviousYear?.Expenses, higherIsGood: false);
         HasData = report.Total.Income != 0 || report.Total.Expenses != 0;
+
+        var invested = await reports.GetInvestedSavingsAsync(from, to, AccountIds);
+        InvestedRateText = MoneyFormat.Percent(invested.RateOf(report.Total.Income));
+        BalanceToolTip = SavingsToolTip.Rows(report.Total, invested);
 
         await LoadChartsAsync(from, to);
         TopPayees.ReplaceWith(ToRanking(report.TopPayees));

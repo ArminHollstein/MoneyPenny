@@ -1,4 +1,5 @@
 using MoneyPenny.Application.Abstractions;
+using MoneyPenny.Domain.Banking;
 using MoneyPenny.Domain.Categories;
 using MoneyPenny.Domain.Common;
 using MoneyPenny.Domain.Reporting;
@@ -105,6 +106,26 @@ public sealed class CashflowReportService(IUnitOfWorkFactory uowFactory)
     {
         await using var uow = uowFactory.Create();
         return ExcludedBookings.Summarize(await uow.Transactions.GetExcludedBookingsAsync(new DateRange(from, to), ct), accountIds);
+    }
+
+    /// <summary>
+    /// Im Zeitraum angelegtes Geld der ausgewerteten Konten: Umbuchungen auf Anlagekonten und Wertpapierhandel, je Ziel
+    /// (Anlagekonto bzw. Depot) – Grundlage der Anlagequote.
+    /// </summary>
+    public async Task<InvestedSavingsSummary> GetInvestedSavingsAsync(DateOnly from, DateOnly to, IReadOnlySet<int>? accountIds = null,
+        CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        var savingsAccounts = (await uow.Accounts.GetAllAsync(includeArchived: true, ct))
+            .Where(a => a.Type.IsSavings())
+            .ToDictionary(a => a.Id, a => a.Name);
+        var depotNames = (await uow.Investments.GetDepotsAsync(includeArchived: true, ct)).ToDictionary(d => d.Id, d => d.Name);
+        var depotOfBooking = (await uow.Investments.GetTransactionsAsync(ct: ct))
+            .Where(t => t.CashTransactionId is not null && depotNames.ContainsKey(t.DepotId))
+            .GroupBy(t => t.CashTransactionId!.Value)
+            .ToDictionary(g => g.Key, g => depotNames[g.First().DepotId]);
+        var bookings = await uow.Transactions.GetExcludedBookingsAsync(new DateRange(from, to), ct);
+        return InvestedSavings.Calculate(bookings, accountIds, savingsAccounts, depotOfBooking);
     }
 
     public async Task<UncategorizedSummary> GetUncategorizedAsync(DateOnly from, DateOnly to, IReadOnlySet<int>? accountIds = null,

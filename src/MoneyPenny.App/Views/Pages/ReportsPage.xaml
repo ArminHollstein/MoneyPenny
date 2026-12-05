@@ -240,12 +240,18 @@
                                         <TextBlock DataContext="{Binding ExpenseComparison}" Style="{StaticResource TrendText}" Text="{Binding Text}" />
                                     </StackPanel>
                                 </Border>
-                                <Border Style="{StaticResource KpiCard}">
+                                <Border Style="{StaticResource KpiCard}" ToolTipService.ShowDuration="60000">
+                                    <Border.ToolTip>
+                                        <ToolTip Content="{Binding BalanceToolTip}" Style="{StaticResource BreakdownToolTip}" />
+                                    </Border.ToolTip>
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource Caption}" Text="Überschuss" />
                                         <TextBlock Style="{StaticResource SignedKpiValue}" Tag="{Binding Balance}" Text="{Binding Balance, Converter={StaticResource SignedMoney}}" />
                                         <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}">
                                             <Run Text="Sparquote " /><Run FontWeight="SemiBold" Text="{Binding SavingsRateText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Style="{StaticResource Caption}">
+                                            <Run Text="angelegt " /><Run FontWeight="SemiBold" Text="{Binding InvestedRateText, Mode=OneWay}" />
                                         </TextBlock>
                                     </StackPanel>
                                 </Border>
@@ -592,6 +598,40 @@
 
                             <Border Margin="0,12,0,0" Style="{StaticResource Card}">
                                 <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <ui:Button Margin="0,0,16,0" Appearance="Secondary" Command="{Binding ResetZoomCommand, ElementName=DepotFlowChart}"
+                                                       Content="_Zoom zurücksetzen" ToolTip="Ganzes Diagramm zeigen (auch per Doppelklick ins Diagramm)."
+                                                       Visibility="{Binding IsZoomed, ElementName=DepotFlowChart, Converter={StaticResource BoolToVisibility}}">
+                                                <ui:Button.Icon>
+                                                    <ui:SymbolIcon Symbol="ZoomFit24" />
+                                                </ui:Button.Icon>
+                                            </ui:Button>
+                                            <ui:Button Appearance="Secondary" Command="{Binding FewerFlowLevelsCommand}" ToolTip="Eine Ebene weniger zeigen.">
+                                                <ui:Button.Icon>
+                                                    <ui:SymbolIcon Symbol="Subtract24" />
+                                                </ui:Button.Icon>
+                                            </ui:Button>
+                                            <TextBlock Margin="8,0" VerticalAlignment="Center" Text="{Binding FlowLevelsText}"
+                                                       ToolTip="1: Depotwert am Ende · 2: aufgeteilt nach Art (Aktien, ETFs, Gold …) · 3: dahinter je Position." />
+                                            <ui:Button Appearance="Secondary" Command="{Binding MoreFlowLevelsCommand}" ToolTip="Eine Ebene mehr zeigen.">
+                                                <ui:Button.Icon>
+                                                    <ui:SymbolIcon Symbol="Add24" />
+                                                </ui:Button.Icon>
+                                            </ui:Button>
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="Woraus sich der Depotwert zusammensetzt" />
+                                    </DockPanel>
+                                    <controls:SankeyChart x:Name="DepotFlowChart" Height="420" Margin="0,8,0,0" Diagram="{Binding FlowDiagram}" />
+                                    <ui:InfoBar Margin="0,8,0,0" IsClosable="False" IsOpen="{Binding FlowHintsText, Converter={StaticResource HasValueToBool}}"
+                                                Message="{Binding FlowHintsText}" Severity="Informational" Title="Hinweis" />
+                                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Text="Brutto gerechnet: Käufe zählen samt Gebühren und Steuern, die rechts wieder abfließen; Dividenden brutto, ausgezahlt wird netto aufs Verrechnungskonto. Kursgewinn bzw. -verlust ist, was übrig bleibt: Depotwert am Ende − am Anfang − Kurswert der Käufe + Kurswert der Verkäufe – realisiert und unrealisiert zusammen. Je Depot gilt Zufluss = Abfluss. Strg + Mausrad zoomt, Ziehen verschiebt, Doppelklick zeigt wieder alles." />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                                <StackPanel>
                                     <TextBlock Style="{StaticResource SectionTitle}" Text="Dividenden und Ausschüttungen pro Jahr" />
                                     <TextBlock Margin="0,-6,0,8" Style="{StaticResource Caption}" Text="Ganze Kalenderjahre, die der Zeitraum berührt." />
                                     <lvc:CartesianChart Height="240" Series="{Binding DividendSeries}" XAxes="{Binding DividendYearAxes}" YAxes="{Binding DividendMoneyAxes}"
@@ -908,6 +948,21 @@
                                                     <ui:SymbolIcon Symbol="ZoomFit24" />
                                                 </ui:Button.Icon>
                                             </ui:Button>
+                                            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center" Orientation="Horizontal"
+                                                        Visibility="{Binding CanChangeCategoryLevels, Converter={StaticResource BoolToVisibility}}">
+                                                <ui:Button Appearance="Secondary" Command="{Binding FewerLevelsCommand}" ToolTip="Eine Ebene weniger zeigen.">
+                                                    <ui:Button.Icon>
+                                                        <ui:SymbolIcon Symbol="Subtract24" />
+                                                    </ui:Button.Icon>
+                                                </ui:Button>
+                                                <TextBlock Margin="8,0" VerticalAlignment="Center" Text="{Binding CategoryLevelsText}"
+                                                           ToolTip="Angezeigte Ebenen / vorhandene Ebenen: Kategorien des Ausgabenbaums, als letzte Ebene die Gegenseiten. Ausgeblendete Unterkategorien stecken im Betrag ihrer Elternkategorie." />
+                                                <ui:Button Appearance="Secondary" Command="{Binding MoreLevelsCommand}" ToolTip="Eine Ebene mehr zeigen – nach der letzten Kategorieebene die Gegenseiten (je Kategorie die größten fünf, der Rest unter „Weitere“).">
+                                                    <ui:Button.Icon>
+                                                        <ui:SymbolIcon Symbol="Add24" />
+                                                    </ui:Button.Icon>
+                                                </ui:Button>
+                                            </StackPanel>
                                             <ui:ToggleSwitch Content="_Nur Bewegungen" IsChecked="{Binding OnlyMovements}"
                                                              ToolTip="Anfangssaldo und Endbestand ausblenden – große Guthaben machen die Ausgaben sonst zu dünnen Bändern." />
                                         </StackPanel>
@@ -919,7 +974,7 @@
                             <ui:InfoBar Margin="0,8,0,0" IsClosable="False" IsOpen="{Binding HintsText, Converter={StaticResource HasValueToBool}}"
                                         Message="{Binding HintsText}" Severity="Informational" Title="Hinweis" />
                             <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                                       Text="Links Anfangssaldo, Einnahmen und Zuflüsse aus Umbuchungen, in der Mitte deine Konten, rechts die Ausgaben nach Kategorie (je Ebene eine Spalte), Umbuchungen auf andere Konten und der Endbestand. Je Konto gilt: Anfangssaldo + Zufluss = Abfluss + Endbestand. Kleine Kategorien sind zu „Sonstige“ zusammengefasst; der Tooltip nennt sie. Strg + Mausrad zoomt, Ziehen verschiebt, Doppelklick zeigt wieder alles." />
+                                       Text="Links Anfangssaldo, Einnahmen und Zuflüsse aus Umbuchungen, in der Mitte deine Konten, rechts die Ausgaben nach Kategorie (je Ebene eine Spalte), Umbuchungen auf andere Konten und der Endbestand. Je Konto gilt: Anfangssaldo + Zufluss = Abfluss + Endbestand. Kleine Kategorien sind zu „Sonstige“ zusammengefasst; der Tooltip nennt sie. Mit − und + wählst du, wie viele Ebenen von Unterkategorien zu sehen sind; die letzte Ebene zeigt dahinter die Gegenseiten. Strg + Mausrad zoomt, Ziehen verschiebt, Doppelklick zeigt wieder alles." />
                         </StackPanel>
                     </StackPanel>
                 </TabItem>

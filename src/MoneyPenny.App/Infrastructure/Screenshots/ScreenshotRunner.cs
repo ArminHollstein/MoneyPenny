@@ -25,8 +25,9 @@ namespace MoneyPenny.App.Infrastructure.Screenshots;
 /// selbst – kein Bildschirmfoto, andere Fenster oder Benachrichtigungen landen also nicht im Bild. Das Anmeldefenster bekommt
 /// eine Hello-Attrappe (<see cref="NoHelloVault"/>): es bietet sonst beim Öffnen Windows Hello an. Dialoge öffnet der Lauf
 /// nicht wie die App (modal über <see cref="EditorLauncher"/>), sondern frei – ein offener Dialog kann so nichts blockieren.
+/// Mit <paramref name="only"/> nimmt der Lauf nur die genannten Bilder auf und überspringt Seiten und Dialoge, die er dafür nicht braucht.
 /// </summary>
-public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main, string folder)
+public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main, string folder, IReadOnlySet<string>? only = null)
 {
     /// <summary>Zeit zum Laden der Daten und für die Animationen der Diagramme.</summary>
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(2.5);
@@ -44,7 +45,7 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
         main.Height = 880;
         await WaitAsync();
 
-        await PageAsync("uebersicht", typeof(DashboardPage));
+        await PageAsync("uebersicht", typeof(DashboardPage), "uebersicht-verfuegbar");
         await ToolTipAsync("uebersicht-verfuegbar", main.RootNavigation);
         await PageAsync("konten", typeof(AccountsPage));
         await PageAsync("buchungen", typeof(TransactionsPage));
@@ -62,6 +63,10 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
     /// <summary>Wie beim Start der App, aber mit <see cref="NoHelloVault"/> – der echte Hello-Speicher bleibt unberührt.</summary>
     private async Task LoginAsync()
     {
+        if (!Wants("anmeldung"))
+        {
+            return;
+        }
         var viewModel = new LoginViewModel(services.GetRequiredService<Application.Abstractions.IDatabaseSession>(), new NoHelloVault(),
             services.GetRequiredService<ILogger<LoginViewModel>>());
         var login = new LoginWindow(viewModel) { WindowStartupLocation = WindowStartupLocation.CenterScreen };
@@ -116,6 +121,10 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
     /// </summary>
     private async Task EditorAsync<T>(string name, Func<T, Task> initialize, Func<T>? create = null) where T : EditorViewModel
     {
+        if (!Wants(name))
+        {
+            return;
+        }
         EditorWindow? window = null;
         try
         {
@@ -136,37 +145,94 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
         }
     }
 
-    private async Task PageAsync(string name, Type page)
+    /// <param name="alsoNeededFor">Bilder, die auf dieser Seite aufbauen (z. B. ein Tooltip) – die Seite wird dann auch ohne eigenes Bild angezeigt.</param>
+    private async Task PageAsync(string name, Type page, params string[] alsoNeededFor)
     {
+        if (!Wants(name) && !alsoNeededFor.Any(Wants))
+        {
+            return;
+        }
         _navigation.Navigate(page);
         await WaitAsync();
         Save(main, name);
     }
 
+    private bool Wants(string name) => only is not { Count: > 0 } || only.Contains(name);
+
     /// <summary>Reihenfolge wie in <c>ReportsPage.xaml</c>.</summary>
     private async Task ReportTabsAsync()
     {
         string[] tabs = ["einnahmen-ausgaben", "kategorien", "vermoegen", "depots", "budgets", "abos", "steuern", "tags", "geldfluss"];
+        if (!tabs.Any(tab => Wants("auswertungen-" + tab)) && !Wants(DepotFlowImage))
+        {
+            return;
+        }
         _navigation.Navigate(typeof(ReportsPage));
         await WaitAsync();
         var reports = services.GetRequiredService<ReportsViewModel>();
         for (var tab = 0; tab < tabs.Length; tab++)
         {
+            var name = "auswertungen-" + tabs[tab];
+            var isDepots = tabs[tab] == "depots";
+            if (!Wants(name) && !(isDepots && Wants(DepotFlowImage)))
+            {
+                continue;
+            }
             reports.SelectedTab = tab;
             await WaitAsync();
-            Save(main, "auswertungen-" + tabs[tab]);
+            Save(main, name);
+            if (isDepots)
+            {
+                await ScrolledToCardAsync(DepotFlowImage, "DepotFlowChart");
+            }
+        }
+    }
+
+    private const string DepotFlowImage = "auswertungen-depots-zusammensetzung";
+
+    /// <summary>
+    /// Scrollt die Karte mit dem benannten Element an den oberen Rand der Seite, fotografiert das Fenster und scrollt zurück
+    /// (die folgenden Bilder beginnen sonst mitten in der Seite). Fehlt das Element, entfällt das Bild.
+    /// </summary>
+    private async Task ScrolledToCardAsync(string name, string elementName)
+    {
+        if (!Wants(name)
+            || Descendants(main).OfType<FrameworkElement>().FirstOrDefault(e => e.Name == elementName && e.IsVisible) is not { } element
+            || Ancestors(element).OfType<System.Windows.Controls.Border>().FirstOrDefault(IsCard) is not { } card
+            || Ancestors(card).OfType<System.Windows.Controls.ScrollViewer>().FirstOrDefault() is not { } viewer)
+        {
+            return;
+        }
+        const double gap = 12;
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset + card.TranslatePoint(new Point(0, 0), viewer).Y - gap);
+        await WaitAsync();
+        Save(main, name);
+        viewer.ScrollToVerticalOffset(0);
+    }
+
+    private static bool IsCard(System.Windows.Controls.Border border) =>
+        border.Style is { } style && style == System.Windows.Application.Current.TryFindResource("Card") as Style;
+
+    private static IEnumerable<DependencyObject> Ancestors(DependencyObject element)
+    {
+        for (var parent = VisualTreeHelper.GetParent(element); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            yield return parent;
         }
     }
 
     private static Task WaitAsync(TimeSpan? delay = null) => Task.Delay(delay ?? Settle);
 
-    /// <summary>Rendert den Fensterinhalt auf dem Hintergrund des Designs (Mica wäre im Bild durchsichtig).</summary>
     /// <summary>
     /// Öffnet den Tooltip der Kachel „Verfügbar“ (die Schaltfläche mit dem Befehl <c>OpenRecurringCommand</c>), fotografiert ihn
     /// und schließt ihn wieder. Fehlt die Kachel (kein Girokonto), entfällt das Bild.
     /// </summary>
     private async Task ToolTipAsync(string name, DependencyObject root)
     {
+        if (!Wants(name))
+        {
+            return;
+        }
         var button = Descendants(root).OfType<System.Windows.Controls.Button>()
             .FirstOrDefault(b => b.Command is { } command && b.DataContext is ViewModels.DashboardViewModel vm && command == vm.OpenRecurringCommand);
         if (button?.ToolTip is not System.Windows.Controls.ToolTip tip)
@@ -195,6 +261,10 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
 
     private void Save(Window window, string name)
     {
+        if (!Wants(name))
+        {
+            return;
+        }
         if (window.Content is FrameworkElement root)
         {
             window.UpdateLayout();
@@ -202,6 +272,7 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
         }
     }
 
+    /// <summary>Rendert den Inhalt auf dem Hintergrund des Designs (Mica wäre im Bild durchsichtig).</summary>
     private void Save(FrameworkElement root, Visual dpiSource, string name)
     {
         var size = new Size(root.ActualWidth, root.ActualHeight);

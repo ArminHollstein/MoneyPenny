@@ -17,8 +17,9 @@ public sealed record MoneyFlowCheck(int AccountId, string Name, decimal Start, d
 }
 
 /// <summary>Knoten und Bänder für das Sankey-Diagramm, dazu die Kontrolle je Konto und Hinweise (z. B. negative Salden).</summary>
+/// <param name="CategoryLevels">Ebenen des Ausgabenbaums ohne Begrenzung (1 = nur Hauptkategorien, 0 = keine Ausgaben nach Kategorie).</param>
 public sealed record MoneyFlowGraph(IReadOnlyList<SankeyNode> Nodes, IReadOnlyList<SankeyLink> Links, IReadOnlyList<MoneyFlowCheck> Checks,
-    IReadOnlyList<string> Hints);
+    IReadOnlyList<string> Hints, int CategoryLevels);
 
 /// <summary>
 /// Baut den Geldfluss eines Zeitraums: links Anfangssaldo, Einnahmen und Zuflüsse aus Umbuchungen, in der Mitte die Konten,
@@ -31,8 +32,18 @@ public static class MoneyFlowBuilder
     public const int AccountColumn = 1;
     public const int FirstCategoryColumn = 2;
 
+    /// <summary>So viele Gegenseiten je Kategorie mit eigenem Knoten; der Rest steht unter „Weitere“.</summary>
+    public const int CounterpartiesPerCategory = 5;
+
+    /// <summary>So viele Namen nennt der Tooltip von „Weitere“.</summary>
+    private const int OtherCounterpartyNames = 10;
+
     public const string StartId = "start";
     public const string EndId = "end";
+
+    /// <summary>Gegenseite: <c>gs:&lt;Kategorieknoten&gt;:&lt;normalisierter Name&gt;</c>; „Weitere“: <c>gw:&lt;Kategorieknoten&gt;</c>.</summary>
+    public const string CounterpartyPrefix = "gs:";
+    public const string OtherCounterpartiesPrefix = "gw:";
 
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
@@ -40,9 +51,17 @@ public static class MoneyFlowBuilder
     /// <param name="excluded">Umbuchungen und Wertpapierhandel derselben Konten im Zeitraum.</param>
     /// <param name="accountNames">Namen aller Konten, auch außerhalb der Auswahl – für die Gegenseite von Umbuchungen.</param>
     /// <param name="onlyMovements">Anfangs- und Endbestand weglassen.</param>
+    /// <param name="maxCategoryLevels">
+    /// Höchstens so viele Ebenen des Ausgabenbaums zeigen (1 = nur Hauptkategorien); <c>null</c> = alle. Tiefere Unterkategorien
+    /// stecken weiter im Betrag ihrer Elternkategorie.
+    /// </param>
+    /// <param name="includeCounterparties">
+    /// Hinter jeder angezeigten Ausgabenkategorie ihre größten Gegenseiten (höchstens <see cref="CounterpartiesPerCategory"/>),
+    /// der Rest als „Weitere“.
+    /// </param>
     public static MoneyFlowGraph Build(IReadOnlyList<MoneyFlowAccount> accounts, IReadOnlyList<ReportEntry> entries,
         IReadOnlyList<ExcludedBooking> excluded, CategoryClassifier classifier, IReadOnlyDictionary<int, string> accountNames,
-        bool onlyMovements)
+        bool onlyMovements, int? maxCategoryLevels = null, bool includeCounterparties = false)
     {
         var graph = new GraphBuilder(classifier.Hierarchy);
         var inAccounts = accounts.Select(a => a.Id).ToHashSet();
@@ -51,29 +70,39 @@ public static class MoneyFlowBuilder
             graph.Node(AccountId(account.Id), account.Name, AccountColumn, account.Color);
         }
 
-        AddCategories(graph, entries.Where(e => inAccounts.Contains(e.AccountId)), classifier);
+        var expenses = AddCategories(graph, entries.Where(e => inAccounts.Contains(e.AccountId)), classifier);
+        var categoryLevels = AddExpenseTree(graph, expenses, maxCategoryLevels);
+        if (includeCounterparties)
+        {
+            AddCounterparties(graph, expenses, maxCategoryLevels);
+        }
         AddExcluded(graph, excluded.Where(e => inAccounts.Contains(e.AccountId)), accountNames);
         var hints = onlyMovements ? new List<string>() : AddBalances(graph, accounts);
         var checks = accounts.Select(a => graph.Check(a)).ToList();
         hints.AddRange(checks.Where(c => c.Difference != 0).Select(c => string.Format(German,
             "{0}: Anfangssaldo und Bewegungen ergeben nicht den Endsaldo (Abweichung {1:N2} €).", c.Name, c.Difference)));
-        return new MoneyFlowGraph(graph.OrderedNodes(), graph.Links, checks, hints);
+        return new MoneyFlowGraph(graph.OrderedNodes(), graph.Links, checks, hints, categoryLevels);
     }
 
     public static string AccountId(int accountId) => $"konto:{accountId}";
 
-    /// <summary>Einnahmen links je Kategorie, Ausgaben rechts als Baum – je Konto und Kategorie verrechnet.</summary>
-    private static void AddCategories(GraphBuilder graph, IEnumerable<ReportEntry> entries, CategoryClassifier classifier)
+    /// <summary>Ausgabe eines Kontos in einer Kategorie nach Verrechnung, mit den Buchungsteilen für die Gegenseiten.</summary>
+    private sealed record Expense(int AccountId, int? CategoryId, decimal Amount, IReadOnlyList<ReportEntry> Entries);
+
+    /// <summary>Einnahmen links je Kategorie – je Konto und Kategorie verrechnet.</summary>
+    /// <returns>Die Ausgaben je Konto und Kategorie für den Baum rechts.</returns>
+    private static List<Expense> AddCategories(GraphBuilder graph, IEnumerable<ReportEntry> entries, CategoryClassifier classifier)
     {
         var hierarchy = classifier.Hierarchy;
-        var sums = entries
+        var groups = entries
             .Select(e => (Entry: e, CategoryId: e.CategoryId is { } id && hierarchy.Find(id) is not null ? e.CategoryId : null))
-            .GroupBy(x => (x.Entry.AccountId, x.CategoryId, Direction: classifier.DirectionOf(x.CategoryId, x.Entry.Amount)))
-            .Select(g => (g.Key.AccountId, g.Key.CategoryId, g.Key.Direction, Net: g.Sum(x => x.Entry.Amount)));
+            .GroupBy(x => (x.Entry.AccountId, x.CategoryId, Direction: classifier.DirectionOf(x.CategoryId, x.Entry.Amount)));
 
-        var expenses = new List<(int AccountId, int? CategoryId, decimal Amount)>();
-        foreach (var (accountId, categoryId, direction, net) in sums)
+        var expenses = new List<Expense>();
+        foreach (var group in groups)
         {
+            var (accountId, categoryId, direction) = group.Key;
+            var net = group.Sum(x => x.Entry.Amount);
             if (net > 0)
             {
                 // Einnahme – oder Erstattungen, die die Ausgaben einer Kategorie übersteigen.
@@ -81,14 +110,18 @@ public static class MoneyFlowBuilder
             }
             else if (net < 0)
             {
-                expenses.Add((accountId, categoryId, -net));
+                expenses.Add(new Expense(accountId, categoryId, -net, group.Select(x => x.Entry).ToList()));
             }
         }
-        AddExpenseTree(graph, expenses);
+        return expenses;
     }
 
-    /// <summary>Konto → Hauptkategorie je Konto, darunter Kategorie → Unterkategorie über alle Konten.</summary>
-    private static void AddExpenseTree(GraphBuilder graph, List<(int AccountId, int? CategoryId, decimal Amount)> expenses)
+    /// <summary>
+    /// Konto → Hauptkategorie je Konto, darunter Kategorie → Unterkategorie über alle Konten, höchstens
+    /// <paramref name="maxLevels"/> Ebenen tief.
+    /// </summary>
+    /// <returns>Ebenen des vollständigen Baums.</returns>
+    private static int AddExpenseTree(GraphBuilder graph, List<Expense> expenses, int? maxLevels)
     {
         foreach (var uncategorized in expenses.Where(e => e.CategoryId is null).GroupBy(e => e.AccountId))
         {
@@ -103,11 +136,55 @@ public static class MoneyFlowBuilder
         }
         var byAncestor = categorized
             .SelectMany(e => hierarchy.AncestorsAndSelf(e.CategoryId).Select(c => (Category: c, e.Amount)))
-            .Where(x => x.Category.ParentId is not null)
+            .Where(x => x.Category.ParentId is not null && LevelOf(hierarchy, x.Category.Id) <= (maxLevels ?? int.MaxValue))
             .GroupBy(x => x.Category);
         foreach (var child in byAncestor)
         {
             graph.Link(graph.ExpenseNode(child.Key.ParentId!.Value), graph.ExpenseNode(child.Key.Id), child.Sum(x => x.Amount));
+        }
+        return categorized.Select(e => LevelOf(hierarchy, e.CategoryId)).DefaultIfEmpty(0).Max();
+    }
+
+    private static int LevelOf(CategoryHierarchy hierarchy, int categoryId) => hierarchy.DepthOf(categoryId) + 1;
+
+    /// <summary>
+    /// Hinter jeder angezeigten Ausgabenkategorie ihre Gegenseiten, nach Betrag absteigend, höchstens
+    /// <see cref="CounterpartiesPerCategory"/>; der Rest als „Weitere“. Grundlage ist der Betrag, der an der Kategorie endet
+    /// (nicht an Unterkategorien weiterfließt) – Gegenseiten, deren Erstattungen überwiegen, mindern ihn und gehen in „Weitere“ auf.
+    /// </summary>
+    private static void AddCounterparties(GraphBuilder graph, List<Expense> expenses, int? maxLevels)
+    {
+        foreach (var byNode in expenses.GroupBy(e => graph.ShownExpenseNode(e.CategoryId, maxLevels)))
+        {
+            var ending = byNode.Sum(e => e.Amount);
+            var candidates = byNode.SelectMany(e => e.Entries)
+                .GroupBy(e => CounterpartyRanking.Normalize(e.Counterparty))
+                .Select(g => (Key: g.Key, Entries: g.ToList(), Amount: -g.Sum(e => e.Amount)))
+                .Where(c => c.Amount > 0)
+                .OrderByDescending(c => c.Amount)
+                .ToList();
+
+            var shown = new List<string>();
+            var shownAmount = 0m;
+            var others = new List<string>();
+            foreach (var (key, entries, amount) in candidates)
+            {
+                var label = key.Length == 0 ? CounterpartyRanking.UnknownName : CounterpartyRanking.MostCommonSpelling(entries);
+                if (shown.Count < CounterpartiesPerCategory && shownAmount + amount <= ending)
+                {
+                    graph.Link(byNode.Key, graph.CounterpartyNode(byNode.Key, key, label), amount);
+                    shown.Add(label);
+                    shownAmount += amount;
+                }
+                else
+                {
+                    others.Add(label);
+                }
+            }
+            if (ending > shownAmount)
+            {
+                graph.Link(byNode.Key, graph.OtherCounterpartiesNode(byNode.Key, others), ending - shownAmount);
+            }
         }
     }
 
@@ -166,9 +243,9 @@ public static class MoneyFlowBuilder
 
         public IReadOnlyList<SankeyLink> Links => _links.Select(l => new SankeyLink(l.Key.Item1, l.Key.Item2, l.Value)).ToList();
 
-        public string Node(string id, string label, int column, string? color = null, bool canMerge = false)
+        public string Node(string id, string label, int column, string? color = null, bool canMerge = false, IReadOnlyList<string>? members = null)
         {
-            _nodes.TryAdd(id, new SankeyNode(id, label, column, color, canMerge));
+            _nodes.TryAdd(id, new SankeyNode(id, label, column, color, canMerge, members));
             return id;
         }
 
@@ -188,6 +265,33 @@ public static class MoneyFlowBuilder
             FirstCategoryColumn + hierarchy.DepthOf(categoryId), hierarchy.ColorOf(categoryId), canMerge: true);
 
         public string UncategorizedExpenseNode() => Node("aus:-", "Ohne Kategorie", FirstCategoryColumn, canMerge: true);
+
+        /// <summary>Knoten, an dem eine Ausgabe dieser Kategorie endet: sie selbst oder ihr Vorfahr auf der tiefsten gezeigten Ebene.</summary>
+        public string ShownExpenseNode(int? categoryId, int? maxLevels)
+        {
+            if (categoryId is not { } id)
+            {
+                return UncategorizedExpenseNode();
+            }
+            var path = hierarchy.AncestorsAndSelf(id).Reverse().ToList();
+            return ExpenseNode(path[Math.Min(path.Count, maxLevels ?? int.MaxValue) - 1].Id);
+        }
+
+        /// <summary>Gegenseite eine Spalte rechts ihrer Kategorie, in deren Farbe.</summary>
+        public string CounterpartyNode(string categoryNodeId, string key, string label)
+        {
+            var category = _nodes[categoryNodeId];
+            return Node($"{CounterpartyPrefix}{categoryNodeId}:{key}", label, category.Column + 1, category.Color, canMerge: true);
+        }
+
+        public string OtherCounterpartiesNode(string categoryNodeId, IReadOnlyList<string> names)
+        {
+            var category = _nodes[categoryNodeId];
+            var members = names.Count <= OtherCounterpartyNames
+                ? names
+                : [.. names.Take(OtherCounterpartyNames), string.Format(German, "… und {0} weitere", names.Count - OtherCounterpartyNames)];
+            return Node($"{OtherCounterpartiesPrefix}{categoryNodeId}", "Weitere", category.Column + 1, category.Color, canMerge: true, members);
+        }
 
         public MoneyFlowCheck Check(MoneyFlowAccount account)
         {
@@ -219,12 +323,18 @@ public static class MoneyFlowBuilder
             : id.StartsWith("zu:", StringComparison.Ordinal) || id.StartsWith("ab:", StringComparison.Ordinal) ? 2
             : 1;
 
-        /// <summary>Rang der Ausgabenkategorien beim Durchlaufen des Baums, Geschwister nach Betrag absteigend.</summary>
+        /// <summary>
+        /// Rang der Ausgabenkategorien und ihrer Gegenseiten beim Durchlaufen des Baums, Geschwister nach Betrag absteigend,
+        /// „Weitere“ zuletzt.
+        /// </summary>
         private Dictionary<string, int> TreeRank(IReadOnlyList<SankeyLink> links, Dictionary<string, decimal> values)
         {
-            var children = links.Where(l => IsCategory(l.SourceId) && IsCategory(l.TargetId))
+            var children = links.Where(l => IsCategory(l.SourceId) && (IsCategory(l.TargetId) || IsCounterparty(l.TargetId)))
                 .GroupBy(l => l.SourceId)
-                .ToDictionary(g => g.Key, g => g.Select(l => l.TargetId).OrderByDescending(id => values[id]).ToList());
+                .ToDictionary(g => g.Key, g => g.Select(l => l.TargetId)
+                    .OrderBy(id => id.StartsWith(OtherCounterpartiesPrefix, StringComparison.Ordinal))
+                    .ThenByDescending(id => values[id])
+                    .ToList());
             var rank = new Dictionary<string, int>();
             void Visit(string id)
             {
@@ -242,5 +352,8 @@ public static class MoneyFlowBuilder
         }
 
         private static bool IsCategory(string id) => id.StartsWith("aus:", StringComparison.Ordinal);
+
+        private static bool IsCounterparty(string id) =>
+            id.StartsWith(CounterpartyPrefix, StringComparison.Ordinal) || id.StartsWith(OtherCounterpartiesPrefix, StringComparison.Ordinal);
     }
 }

@@ -27,6 +27,7 @@ Die Bilder in dieser Anleitung zeigen die **Beispiel-Datenbank** mit erfundenen 
 14. [Häufige Fragen](#14-häufige-fragen)
 15. [Vorführversion auf dem USB-Stick](#15-vorführversion-auf-dem-usb-stick)
 16. [Mit Claude arbeiten (MCP-Server)](#16-mit-claude-arbeiten-mcp-server)
+17. [Hinweise, Haftung und Lizenzen](#17-hinweise-haftung-und-lizenzen)
 
 ---
 
@@ -702,10 +703,10 @@ Umbuchungen zählen nie als Einnahme oder Ausgabe. Die Auswertungen sind in Reit
 
 | Reiter | Inhalt |
 |---|---|
-| Einnahmen & Ausgaben | Summen, Überschuss, Sparquote, Fixkosten-Anteil, Ø Ausgaben pro Monat, Diagramme pro Monat, größte Empfänger und Einnahmequellen. Die Kachel **Fixkosten**, die Zeile „variabel“ und die Säulen im Diagramm „Fixkosten und variable Kosten“ sind klickbar |
+| Einnahmen & Ausgaben | Summen, Überschuss, Sparquote und Anlagequote (siehe unten), Fixkosten-Anteil, Ø Ausgaben pro Monat, Diagramme pro Monat, größte Empfänger und Einnahmequellen. Die Kachel **Fixkosten**, die Zeile „variabel“ und die Säulen im Diagramm „Fixkosten und variable Kosten“ sind klickbar |
 | Kategorien | Verteilung auf Kategorien mit Vergleich zum Vorjahreszeitraum; ein Klick auf eine Kategorie mit Pfeil zeigt ihre Unterkategorien, sonst ihre Buchungen. Das Listen-Symbol zeigt immer die Buchungen. Beim Wechsel von Zeitraum oder Konten bleibt die gewählte Unterkategorie offen |
 | Vermögen | Vermögensentwicklung im Zeitraum, Aufteilung am Ende des Zeitraums und eine Sparziel-Prognose |
-| Depots | Depotwert und Einstand, Kursentwicklung (mit zeitgewichteter Rendite), Dividenden je Jahr und eine Prognose für die nächsten 12 Monate |
+| Depots | Depotwert und Einstand, Kursentwicklung (mit zeitgewichteter Rendite), woraus sich der Depotwert zusammensetzt (siehe [Depotwert als Diagramm](#depotwert-als-diagramm)), Dividenden je Jahr und eine Prognose für die nächsten 12 Monate |
 | Budgets | Monatsrahmen je Ausgabenkategorie, wie viel davon ausgegeben ist, und ob das Tempo passt (Ampel) |
 | Abos & Verträge | automatisch erkannte regelmäßige Zahlungen, Sparraten und Abbuchungen der nächsten 14 Tage |
 | Steuern | Jahresübersicht für die Steuererklärung: steuerrelevante Kategorien, Kapitalerträge, Freistellungsauftrag, Edelmetall-Verkäufe |
@@ -718,6 +719,11 @@ Gut zu wissen:
 
 - **Vormerkungen** zählen mit. Ein Hinweis oben nennt ihre Anzahl und Summe im Zeitraum, **Buchungen anzeigen** führt zu
   ihnen – weicht der Bankbetrag später ab, ändern sich die Zahlen noch.
+- **Sparquote und Anlagequote:** Die Kachel **Überschuss** nennt die Sparquote (Überschuss ÷ Einnahmen) und darunter, wie viel
+  davon tatsächlich **angelegt** wurde: Umbuchungen auf Tagesgeld-, Festgeld-, Spar-, Bauspar- und VL-Konten abzüglich
+  Entnahmen, dazu Wertpapierkäufe abzüglich Verkäufe – geteilt durch die Einnahmen. Der Tooltip rechnet vor, zeigt je
+  Anlagekonto und Depot den Betrag und was auf den Konten geblieben ist. Gezählt wird von den gewählten Konten aus;
+  Umschichtungen zwischen Anlagekonten und nicht verknüpfte Umbuchungen zählen nicht (der Tooltip nennt deren Summe).
 - **Erstattungen** mindern die Ausgaben ihrer Kategorie. Übersteigen sie die Ausgaben, wird die Kategorie als
   Erstattung gekennzeichnet.
 - Ein Hinweis zeigt, wie viel an **Umbuchungen und Wertpapierhandel** im Zeitraum nicht mitgezählt wurde – mit Link zu
@@ -773,6 +779,28 @@ Startpunkt ist dein Nettovermögen am Ende des gewählten Zeitraums. Das Ergebni
 50.000,00 € voraussichtlich im März 2031“. Die Annahmen stehen darunter: gleichbleibende Sparrate und Rendite, ohne
 Steuern und Inflation – eine Prognose, keine Zusage. Die Eingaben werden nicht gespeichert.
 
+### Depotwert als Diagramm
+
+![Auswertungen › Depots › Woraus sich der Depotwert zusammensetzt](images/auswertungen-depots-zusammensetzung.png)
+
+Im Reiter **Depots** zeigt die Karte **Woraus sich der Depotwert zusammensetzt** den Zeitraum als Sankey-Diagramm, je
+Depot ein Knoten (bei „Alle Depots“ mehrere):
+
+| Seite | Bänder |
+|---|---|
+| links (hinein) | **Depotwert am Anfang**, **Sparplan** und **Käufe** (samt Gebühren und Steuern), Einlieferungen, **Dividenden** brutto, vom Konto bezahlte Depotgebühren und Steuern, **Kursgewinn** |
+| rechts (hinaus) | **Gebühren**, **Steuern**, **Verkaufserlöse** (netto), Auslieferungen, **Dividenden ausgezahlt** (netto aufs Verrechnungskonto), **Kursverlust**, **Depotwert am Ende** |
+
+Gerechnet wird brutto, damit Gebühren und Steuern als eigene Bänder sichtbar sind. Der Kursgewinn oder -verlust ist der
+Rest: Depotwert am Ende − am Anfang − Kurswert der Käufe + Kurswert der Verkäufe – realisiert und unrealisiert zusammen.
+Je Depot gilt Zufluss = Abfluss. Positionen ohne Kurs zählen mit ihrem Einstand; ein Hinweis nennt sie, weil ihre
+Kaufnebenkosten dann als Kursgewinn erscheinen. Zoom und Verschieben wie im [Geldfluss](#geldfluss).
+
+Mit **− / +** („Ebenen n/3“) zerlegst du den Depotwert am Ende weiter: Ebene 2 nach Art (Aktien, ETFs, Fonds, Anleihen,
+ETCs; Edelmetalle getrennt nach Gold und Silber), Ebene 3 dahinter nach Position. Hält ein Wertpapier in mehreren Depots
+Bestand, steht es einmal da. Viele kleine Positionen fasst das Diagramm zu **Sonstige** zusammen, der Tooltip nennt sie. Die
+Wahl bleibt gespeichert.
+
 ### Geldfluss
 
 ![Auswertungen › Geldfluss](images/auswertungen-geldfluss.png)
@@ -792,6 +820,11 @@ dargestellt) oder seine Bewegungen nicht zum Saldo passen.
 
 - **Nur Bewegungen** blendet Anfangssaldo und Endbestand aus. Große Guthaben, etwa auf dem Tagesgeld, machen die Ausgaben
   sonst zu dünnen Bändern.
+- **− / +** (z. B. „Ebenen 2/3“) legen fest, wie viele Ebenen des Ausgabenbaums zu sehen sind – bei 1 nur die
+  Hauptkategorien. Ausgeblendete Unterkategorien stecken weiter im Betrag ihrer Elternkategorie. Die letzte Ebene („mit
+  Gegenseiten“) zeigt hinter jeder Kategorie, an wen das Geld ging: die fünf größten Gegenseiten, der Rest unter **Weitere**
+  (der Tooltip nennt sie). Schreibweisen wie „REWE Markt“ und „rewe markt“ zählen zusammen. Mit nur der Kreditkarte in der
+  Kontenauswahl ergibt das z. B. Kreditkarte → Kategorien → Händler. Die Wahl bleibt gespeichert.
 - **Zoom:** **Strg + Mausrad** über dem Diagramm vergrößert um den Mauszeiger (das Mausrad allein scrollt die Seite); kleine Knoten bekommen dann ihre Beschriftung. Ziehen
   verschiebt den Ausschnitt, Doppelklick oder **Zoom zurücksetzen** zeigt wieder alles.
 - Tooltips nennen Betrag und Anteil, z. B. bei „Girokonto → Wohnen“: Betrag 900,00 €, Anteil an Girokonto 28 %.
@@ -989,7 +1022,7 @@ Gute Einstiege zum Ausprobieren:
 
 | Wo | Was es zeigt |
 |---|---|
-| **Auswertungen** → Geldfluss | woher das Geld kommt und wohin es fließt, mit **Nur Bewegungen** und Zoom (Strg + Mausrad) |
+| **Auswertungen** → Geldfluss | woher das Geld kommt und wohin es fließt, mit **Nur Bewegungen**, Ebenen (− / +) und Zoom (Strg + Mausrad) |
 | **Auswertungen** → Kategorien, Abos & Verträge, Steuern | Ausgaben je Kategorie, erkannte Abos, Gold- und Silberverkauf mit Haltefrist |
 | **Auswertungen** → Hinweis „Umbuchungen finden“ | die Überweisung aufs Festgeld, deren Gegenbuchung noch fehlt |
 | **Artikel** | Preisverlauf, z. B. beim Kaffee; das Bon-Symbol öffnet den Bon mit Bild |
@@ -1091,3 +1124,21 @@ Die Maskierung ist eine Heuristik und kein Garant:
 
 Der Server schreibt ein Protokoll nach `%LOCALAPPDATA%\MoneyPenny\logs\mcp-<Datum>.log`, ohne Passwörter und ohne
 Buchungsinhalte.
+
+## 17. Hinweise, Haftung und Lizenzen
+
+- **Keine Beratung:** MoneyPenny ersetzt keine Steuer-, Anlage- oder Finanzberatung. Berechnungen, Auswertungen (auch der
+  Reiter **Steuern**), Prognosen und Kurse können unvollständig oder falsch sein. Prüfe wichtige Werte – etwa für die
+  Steuererklärung – anhand der Originalbelege und Kontoauszüge.
+- **Kurse:** Kurse kommen von einer öffentlichen Quelle (Lang & Schwarz) und können verzögert sein oder fehlen.
+- **Deine Daten:** Alles liegt verschlüsselt nur auf deinem Rechner. Ohne Passwort und ohne Sicherung sind die Daten nicht
+  wiederherstellbar. Lege regelmäßig ein Backup an (siehe [Kapitel 12](#12-einstellungen-sicherheit-und-backup)) und
+  bewahre es getrennt vom Rechner auf.
+- **Gewährleistung und Haftung:** MoneyPenny wird kostenlos und „wie besehen“ zur Verfügung gestellt, ohne Gewährleistung
+  (MIT-Lizenz, Datei `LICENSE`). Die Haftung richtet sich nach den gesetzlichen Vorschriften; bei unentgeltlicher Überlassung
+  ist sie auf Vorsatz und grobe Fahrlässigkeit beschränkt.
+- **Marken:** MoneyPenny ist ein privates Projekt ohne Verbindung zur ING oder zu Lang & Schwarz; die Namen beschreiben nur
+  unterstützte Formate und Quellen.
+- **Software Dritter:** MoneyPenny nutzt freie Bibliotheken, u. a. .NET, WPF UI, LiveCharts, SQLite3 Multiple Ciphers und
+  PdfPig. Ihre Lizenzen stehen in `THIRD-PARTY-NOTICES.txt` neben der `MoneyPenny.exe`; unter **Einstellungen** öffnet
+  **Lizenzen Dritter** die Datei.

@@ -4,7 +4,9 @@ namespace MoneyPenny.Domain.Reporting;
 /// Knoten eines Sankey-Diagramms in einer Spalte (0 = links). <see cref="CanMerge"/>: darf mit anderen kleinen Knoten seiner
 /// Spalte zu „Sonstige“ zusammengefasst werden (Kategorien ja, Konten nicht).
 /// </summary>
-public sealed record SankeyNode(string Id, string Label, int Column, string? Color = null, bool CanMerge = false);
+/// <param name="Members">Fasst der Knoten schon selbst mehrere zusammen (z. B. „Weitere“ Gegenseiten), deren Namen für den Tooltip.</param>
+public sealed record SankeyNode(string Id, string Label, int Column, string? Color = null, bool CanMerge = false,
+    IReadOnlyList<string>? Members = null);
 
 /// <summary>Fluss von einem Knoten zu einem Knoten weiter rechts; Bandbreite = Betrag.</summary>
 public sealed record SankeyLink(string SourceId, string TargetId, decimal Value);
@@ -77,7 +79,7 @@ public static class SankeyLayout
             foreach (var node in column)
             {
                 var height = (double)values[node.Id] * scale;
-                placed[node.Id] = new PlacedSankeyNode(node, values[node.Id], y, height, mergedLabels.GetValueOrDefault(node.Id, []));
+                placed[node.Id] = new PlacedSankeyNode(node, values[node.Id], y, height, mergedLabels.GetValueOrDefault(node.Id) ?? node.Members ?? []);
                 y += height + options.NodeGap;
             }
         }

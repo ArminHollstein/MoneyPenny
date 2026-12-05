@@ -25,6 +25,6 @@ public static class CounterpartyRanking
     public static string Normalize(string counterparty) =>
         string.Join(' ', counterparty.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
 
-    private static string MostCommonSpelling(IEnumerable<ReportEntry> entries) =>
+    public static string MostCommonSpelling(IEnumerable<ReportEntry> entries) =>
         entries.GroupBy(e => e.Counterparty.Trim()).OrderByDescending(g => g.Count()).First().Key;
 }

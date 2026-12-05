@@ -44,6 +44,15 @@ public sealed class AppSettings
 
     /// <summary>Zuletzt gemeldete neue Version (z. B. "0.6.0") – dieselbe wird beim Start nicht noch einmal gemeldet.</summary>
     public string? NotifiedVersion { get; set; }
+
+    /// <summary>Geldfluss: so viele Ebenen des Ausgabenbaums zeigen; <c>null</c> = alle.</summary>
+    public int? MoneyFlowCategoryLevels { get; set; }
+
+    /// <summary>Geldfluss: hinter allen Ebenen des Ausgabenbaums noch die Gegenseiten zeigen.</summary>
+    public bool MoneyFlowCounterparties { get; set; }
+
+    /// <summary>Depot-Sankey: 1 = Depotwert am Ende, 2 = je Wertpapiergruppe, 3 = je Position; <c>null</c> = alle Stufen.</summary>
+    public int? DepotFlowLevels { get; set; }
 }
 
 /// <summary>
@@ -59,6 +68,9 @@ public sealed record StartupOptions(string DatabasePath, string? StartPage, IRea
 
     /// <summary>Screenshots für die Bedienungsanleitung in diesen Ordner (<c>--screenshots &lt;Ordner&gt;</c>, nur Debug-Build).</summary>
     public string? ScreenshotFolder { get; init; }
+
+    /// <summary>Nur diese Screenshots aufnehmen (<c>--screenshots-only name,name</c>, Dateinamen ohne <c>.png</c>); leer = alle.</summary>
+    public IReadOnlySet<string>? ScreenshotsOnly { get; init; }
 
     public static StartupOptions Parse(string[] args)
     {
@@ -79,6 +91,9 @@ public sealed record StartupOptions(string DatabasePath, string? StartPage, IRea
         {
             RestoredSafetyCopy = Value("--restored"),
             ScreenshotFolder = Value("--screenshots") is { } screenshots ? Path.GetFullPath(screenshots) : null,
+            ScreenshotsOnly = Value("--screenshots-only") is { } only
+                ? only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                : null,
         };
     }
 }

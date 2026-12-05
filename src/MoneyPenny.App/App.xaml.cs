@@ -125,7 +125,8 @@ public partial class App
         var main = services.GetRequiredService<MainWindow>();
         MainWindow = main;
         main.Show();
-        await new Infrastructure.Screenshots.ScreenshotRunner(services, main, folder).RunAsync();
+        var only = services.GetRequiredService<StartupOptions>().ScreenshotsOnly;
+        await new Infrastructure.Screenshots.ScreenshotRunner(services, main, folder, only).RunAsync();
         Log?.LogInformation("Screenshots gespeichert in {Folder}", folder);
     }
 

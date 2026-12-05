@@ -72,4 +72,35 @@ public class MoneyFlowServiceTests
         Assert.DoesNotContain(movements.Nodes, n => n.Id is MoneyFlowBuilder.StartId or MoneyFlowBuilder.EndId);
         Assert.All(movements.Checks, c => Assert.Equal(0m, c.Difference));
     }
+
+    [Fact]
+    public async Task MaxCategoryLevels_ShowsOnlyTheMainCategories_AndKeepsTheFullDepth()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var (giro, _, _, wohnen) = await SeedAsync(db);
+        var service = new MoneyFlowService(db.Factory);
+
+        var all = await service.GetAsync(October, EndOfOctober);
+        var mainOnly = await service.GetAsync(October, EndOfOctober, maxCategoryLevels: 1);
+
+        Assert.True(all.CategoryLevels > 1);
+        Assert.Equal(all.CategoryLevels, mainOnly.CategoryLevels);
+        Assert.Contains(all.Nodes, n => n.Id.StartsWith("aus:", StringComparison.Ordinal) && n.Column > MoneyFlowBuilder.FirstCategoryColumn);
+        Assert.DoesNotContain(mainOnly.Nodes, n => n.Column > MoneyFlowBuilder.FirstCategoryColumn);
+        Assert.Equal(900m, Band(mainOnly, MoneyFlowBuilder.AccountId(giro), $"aus:{wohnen}"));
+    }
+
+    [Fact]
+    public async Task IncludeCounterparties_ShowsWhoReceivedTheMoney()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var (giro, _, _, _) = await SeedAsync(db);
+
+        var graph = await new MoneyFlowService(db.Factory).GetAsync(October, EndOfOctober, new HashSet<int> { giro }, includeCounterparties: true);
+
+        var counterparties = graph.Nodes.Where(n => n.Id.StartsWith(MoneyFlowBuilder.CounterpartyPrefix, StringComparison.Ordinal)).ToList();
+        Assert.Equal(["Gegenseite", "Gegenseite"], counterparties.Select(n => n.Label));   // Miete und Supermarkt
+        Assert.Equal(1200m, graph.Links.Where(l => counterparties.Any(n => n.Id == l.TargetId)).Sum(l => l.Value));
+        Assert.All(graph.Checks, c => Assert.Equal(0m, c.Difference));
+    }
 }

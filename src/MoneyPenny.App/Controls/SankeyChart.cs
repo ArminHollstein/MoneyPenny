@@ -149,7 +149,7 @@ public sealed class SankeyChart : Grid
         var text = new System.Windows.Controls.TextBlock
         {
             FontSize = 12,
-            MaxWidth = SankeyView.LabelSpace - 8,
+            MaxWidth = node.LabelWidth,
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = BreakdownToolTip(SankeyView.NodeToolTip(node.Node)),
         };

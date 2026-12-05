@@ -26,6 +26,22 @@ Hilfe: in der App **F1** oder die [Bedienungsanleitung](docs/Bedienungsanleitung
 Voraussetzung: Windows 10/11 (64 Bit). Der Import kennt die Kontoauszüge der ING; für andere Banken lassen sich
 CSV-Profile anlegen. Privat entwickelt, ohne Gewähr – Lizenz: [MIT](LICENSE).
 
+## Hinweise und Haftung
+
+- **Keine Beratung:** MoneyPenny ersetzt keine Steuer-, Anlage- oder Finanzberatung. Berechnungen, Auswertungen,
+  Prognosen und Kurse können unvollständig oder falsch sein – wichtige Werte, etwa für die Steuererklärung, anhand der
+  Originalbelege prüfen.
+- **Kurse:** Kurse kommen von einer öffentlichen Quelle (Lang & Schwarz) und können verzögert sein oder fehlen.
+- **Deine Daten:** Alles liegt verschlüsselt nur auf deinem Rechner. Ohne Passwort und ohne Sicherung sind die Daten nicht
+  wiederherstellbar – regelmäßig ein Backup anlegen (Einstellungen › Backup speichern).
+- **Gewährleistung und Haftung:** Die Software wird kostenlos und „wie besehen“ zur Verfügung gestellt, ohne Gewährleistung
+  (siehe [LICENSE](LICENSE)). Die Haftung richtet sich nach den gesetzlichen Vorschriften; bei unentgeltlicher Überlassung
+  ist sie auf Vorsatz und grobe Fahrlässigkeit beschränkt.
+- **Marken:** MoneyPenny ist ein privates Projekt ohne Verbindung zur ING oder zu Lang & Schwarz; die Namen dienen nur
+  der Beschreibung unterstützter Formate und Quellen.
+- **Software Dritter:** Die verwendeten Bibliotheken und ihre Lizenzen stehen in `THIRD-PARTY-NOTICES.txt` neben der
+  `MoneyPenny.exe` (in Zip und Installer enthalten; erzeugt von `build\make-third-party-notices.ps1`).
+
 ## Entwicklung
 
 | Aufgabe | Befehl |
@@ -39,6 +55,7 @@ CSV-Profile anlegen. Privat entwickelt, ohne Gewähr – Lizenz: [MIT](LICENSE).
 | Bedienungsanleitung als PDF | `.\build\make-manual-pdf.ps1 [-OutputPath <Datei>]` (Pandoc und Edge nötig; Standard: `artifacts\demo\Bedienungsanleitung.pdf`) |
 | Screenshots der Anleitung | `.\build\make-screenshots.ps1` (Beispiel-Datenbank, Debug-Build; schreibt `docs\images`, Fenster dabei nicht bedienen) |
 | Vorschaubild für GitHub | `msedge --headless=new --hide-scrollbars --window-size=1280,640 --screenshot=<Pfad>\docs\images\social-preview.png build\branding\social-preview.html` (danach unter Settings › General › Social preview hochladen) |
+| Lizenzhinweise erzeugen | `.\build\make-third-party-notices.ps1 -OutputPath <Datei>` (alle Bibliotheken der Exe mit Lizenz, Copyright und den Hinweisen der Pakete; `publish.ps1` legt die Datei neben die Exe – bricht ab, wenn ein Paket keine erkennbare Lizenz hat, dann in `$LicenseOverrides` eintragen) |
 | Vorführpaket (Exe + Beispiel-DB + Startskript) | `.\build\make-demo-stick.ps1 [-Destination J:\Ulli\MoneyPenny] [-Open]` (baut `artifacts\demo\` samt Bedienungsanleitung als PDF und nennt am Ende den Ergebnispfad, `-Open` zeigt ihn im Explorer; Start per `Start-Demo.cmd`, Passwort `test`) |
 
 Startparameter der App:

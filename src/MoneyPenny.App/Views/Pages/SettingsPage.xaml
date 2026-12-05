@@ -315,6 +315,14 @@
                     <Run Text=" · Alle Daten bleiben lokal auf diesem Rechner." />
                 </TextBlock>
             </DockPanel>
+
+            <DockPanel Margin="0,8,0,0">
+                <ui:HyperlinkButton Margin="16,0,0,0" Padding="4,0" VerticalAlignment="Top" Command="{Binding OpenThirdPartyNoticesCommand}"
+                                    Content="Lize_nzen Dritter" DockPanel.Dock="Right"
+                                    ToolTip="Öffnet die Lizenzen und Hinweise der Bibliotheken, die MoneyPenny nutzt (THIRD-PARTY-NOTICES.txt neben der Exe)." />
+                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                           Text="Ohne Gewähr: MoneyPenny ersetzt keine Steuer-, Anlage- oder Finanzberatung. Berechnungen, Prognosen und Kurse können unvollständig oder falsch sein – prüfe wichtige Werte, etwa für die Steuererklärung, anhand der Originalbelege. Ohne Passwort und ohne Backup sind die Daten nicht wiederherstellbar. Mehr in der Bedienungsanleitung, Kapitel 17." />
+            </DockPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

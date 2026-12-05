@@ -81,6 +81,95 @@ public class MoneyFlowBuilderTests
     }
 
     [Fact]
+    public void MaxCategoryLevels_CutsTheExpenseTree_AndKeepsTheAmountsInTheParent()
+    {
+        var accounts = new List<MoneyFlowAccount> { new(1, "Giro", null, 0m, 0m) };
+        var entries = new[] { Entry(1, 1000m, 1), Entry(1, -500m, 20), Entry(1, -300m, 11), Entry(1, -200m, 12) };
+
+        var all = MoneyFlowBuilder.Build(accounts, entries, [], Classifier, Names, onlyMovements: true);
+        var two = MoneyFlowBuilder.Build(accounts, entries, [], Classifier, Names, onlyMovements: true, maxCategoryLevels: 2);
+        var one = MoneyFlowBuilder.Build(accounts, entries, [], Classifier, Names, onlyMovements: true, maxCategoryLevels: 1);
+
+        Assert.Equal([3, 3, 3], new[] { all, two, one }.Select(g => g.CategoryLevels));
+        Assert.Contains(all.Nodes, n => n.Id == "aus:12");
+        Assert.DoesNotContain(two.Nodes, n => n.Id == "aus:12");
+        Assert.Equal(500m, Band(two, "aus:10", "aus:11"));
+        Assert.DoesNotContain(one.Nodes, n => n.Id is "aus:11" or "aus:12");
+        Assert.Equal(500m, Band(one, MoneyFlowBuilder.AccountId(1), "aus:10"));
+        Assert.All(one.Checks, c => Assert.Equal(0m, c.Difference));
+    }
+
+    [Fact]
+    public void CategoryLevels_IsZero_WithoutCategorizedExpenses()
+    {
+        var graph = MoneyFlowBuilder.Build([new(1, "Giro", null, 0m, 0m)], [Entry(1, 100m, 1), Entry(1, -100m, null)], [],
+            Classifier, Names, onlyMovements: true);
+
+        Assert.Equal(0, graph.CategoryLevels);
+    }
+
+    private static ReportEntry Paid(decimal amount, int? category, string counterparty) => new(0, 1, Day, amount, category, counterparty);
+
+    private static MoneyFlowGraph WithCounterparties(IReadOnlyList<ReportEntry> entries, int? maxCategoryLevels = null) =>
+        MoneyFlowBuilder.Build([new(1, "Giro", null, 0m, 0m)], entries, [], Classifier, Names, onlyMovements: true, maxCategoryLevels,
+            includeCounterparties: true);
+
+    [Fact]
+    public void Counterparties_FollowTheirCategory_SpellingsAreMergedAndRefundsNetted()
+    {
+        var graph = WithCounterparties(
+        [
+            Paid(1060m, 1, "Arbeitgeber"), Paid(-900m, 20, "Vermieter"),
+            Paid(-100m, 11, "REWE Markt"), Paid(-50m, 11, " rewe  markt"), Paid(20m, 11, "REWE Markt"), Paid(-30m, 11, "Aldi"),
+        ]);
+
+        Assert.Equal(900m, Band(graph, "aus:20", "gs:aus:20:VERMIETER"));
+        Assert.Equal((130m, 30m), (Band(graph, "aus:11", "gs:aus:11:REWE MARKT"), Band(graph, "aus:11", "gs:aus:11:ALDI")));
+        var rewe = Node(graph, "gs:aus:11:REWE MARKT");
+        Assert.Equal(("REWE Markt", 4, Node(graph, "aus:11").Color, true), (rewe.Label, rewe.Column, rewe.Color, rewe.CanMerge));
+        Assert.Equal(3, Node(graph, "gs:aus:20:VERMIETER").Column);
+        Assert.DoesNotContain(graph.Nodes, n => n.Id.StartsWith("gs:aus:10:", StringComparison.Ordinal));   // alles fließt an Supermarkt weiter
+        Assert.DoesNotContain(graph.Nodes, n => n.Id.StartsWith(MoneyFlowBuilder.OtherCounterpartiesPrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(graph.Nodes, n => n.Id.StartsWith("gs:ein", StringComparison.Ordinal));
+        Assert.All(graph.Checks, c => Assert.Equal(0m, c.Difference));
+    }
+
+    [Fact]
+    public void Counterparties_BeyondTheLimit_AreCollectedUnderMore_WhichComesLast()
+    {
+        var amounts = new[] { 70m, 60m, 50m, 40m, 30m, 20m, 10m };
+        var graph = WithCounterparties([.. amounts.Select((a, i) => Paid(-a, 20, $"Händler {i + 1}"))]);
+
+        var more = Node(graph, "gw:aus:20");
+        Assert.Equal(("Weitere", 30m), (more.Label, Band(graph, "aus:20", "gw:aus:20")));
+        Assert.Equal(["Händler 6", "Händler 7"], more.Members);
+        Assert.Equal(MoneyFlowBuilder.CounterpartiesPerCategory, graph.Nodes.Count(n => n.Id.StartsWith("gs:aus:20:", StringComparison.Ordinal)));
+        Assert.Equal("gw:aus:20", graph.Nodes.Last(n => n.Column == 3).Id);
+    }
+
+    [Fact]
+    public void Counterparties_AttachToTheDeepestShownLevel_AndToUncategorized()
+    {
+        var graph = WithCounterparties([Paid(-100m, 11, "Markt"), Paid(-50m, 12, "Bäckerei"), Paid(-20m, null, "Unbekannt")], maxCategoryLevels: 1);
+
+        Assert.Equal((100m, 50m), (Band(graph, "aus:10", "gs:aus:10:MARKT"), Band(graph, "aus:10", "gs:aus:10:BÄCKEREI")));
+        Assert.Equal(20m, Band(graph, "aus:-", "gs:aus:-:UNBEKANNT"));
+        Assert.Equal(3, Node(graph, "gs:aus:10:MARKT").Column);
+    }
+
+    [Fact]
+    public void Counterparties_NeverExceedWhatEndsAtTheCategory()
+    {
+        // A zahlt 100, B erstattet 30: an Wohnen enden 70 – A passt nicht hinein und steht unter „Weitere“.
+        var graph = WithCounterparties([Paid(-100m, 20, "A"), Paid(30m, 20, "B"), Paid(-5m, 20, "")]);
+
+        Assert.Equal(75m, graph.Links.Where(l => l.SourceId == "aus:20").Sum(l => l.Value));
+        Assert.Equal(5m, Band(graph, "aus:20", "gs:aus:20:"));
+        Assert.Equal(CounterpartyRanking.UnknownName, Node(graph, "gs:aus:20:").Label);
+        Assert.Equal(["A"], Node(graph, "gw:aus:20").Members);
+    }
+
+    [Fact]
     public void RefundsAreNetted_AndPrevailingRefundsAppearOnTheLeft()
     {
         var graph = MoneyFlowBuilder.Build([new(1, "Giro", null, 0m, 70m)],

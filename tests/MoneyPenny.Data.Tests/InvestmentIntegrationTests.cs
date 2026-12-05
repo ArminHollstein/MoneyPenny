@@ -5,6 +5,7 @@ using MoneyPenny.Application.Reports;
 using MoneyPenny.Application.Transactions;
 using MoneyPenny.Domain.Common;
 using MoneyPenny.Domain.Investments;
+using MoneyPenny.Domain.Reporting;
 using MoneyPenny.Domain.Transactions;
 
 namespace MoneyPenny.Data.Tests;
@@ -437,5 +438,61 @@ public class InvestmentIntegrationTests
 
         Assert.Equal(0.05m, Assert.Single(await depots.GetSummariesAsync(asOf)).TimeWeighted!.Total);
         Assert.Equal(0.05m, (await reports.GetDepotReportAsync(new DateOnly(2025, 1, 1), asOf, null, asOf)).TimeWeighted!.Total);
+    }
+
+    [Fact]
+    public async Task DepotFlow_SplitsTheChangeOfTheDepotValue_AndLeavesArchivedDepotsOut()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var s = await CreateAsync(db);
+        await s.Transactions.SaveAsync(Draft(s, SecurityTransactionType.Buy, "2025-01-15", 10, 100));
+        await s.Transactions.SaveAsync(Draft(s, SecurityTransactionType.Buy, "2025-02-10", 5, 100, fees: 2));
+        var prices = new SecurityService(db.Factory);
+        await prices.SavePriceAsync(s.SecurityId, new DateOnly(2025, 1, 31), 100m);
+        await prices.SavePriceAsync(s.SecurityId, new DateOnly(2025, 2, 28), 110m);
+        var flows = new DepotFlowService(db.Factory);
+        var (from, to) = (new DateOnly(2025, 2, 1), new DateOnly(2025, 2, 28));
+
+        var graph = await flows.GetAsync(from, to);
+
+        var depot = DepotFlowBuilder.DepotId(s.DepotId);
+        Assert.Equal("ING Depot", graph.Nodes.Single(n => n.Id == depot).Label);
+        Assert.Equal((1000m, 502m, 150m), Bands(graph, ("start", depot), ("kauf", depot), ("kursgewinn", depot)));
+        Assert.Equal((2m, 1650m), (Band(graph, depot, "gebuehren"), Band(graph, depot, "end")));
+        Assert.Equal(0m, Assert.Single(graph.Checks).Difference);
+
+        var detailed = await flows.GetAsync(from, to, levels: 3, groupOf: security => $"Gruppe {security.Type}");
+        Assert.Equal(1650m, Band(detailed, depot, "gruppe:Gruppe Etf"));
+        Assert.Equal(1650m, Band(detailed, "gruppe:Gruppe Etf", $"position:{s.SecurityId}"));
+        Assert.Equal("iShares Core MSCI World", detailed.Nodes.Single(n => n.Id == $"position:{s.SecurityId}").Label);
+
+        await new DepotService(db.Factory).SetArchivedAsync(s.DepotId, true);
+
+        Assert.Empty((await flows.GetAsync(from, to)).Nodes);
+        Assert.NotEmpty((await flows.GetAsync(from, to, s.DepotId)).Nodes);
+
+        static decimal Band(DepotFlowGraph g, string source, string target) => g.Links.Single(l => l.SourceId == source && l.TargetId == target).Value;
+        static (decimal, decimal, decimal) Bands(DepotFlowGraph g, (string, string) a, (string, string) b, (string, string) c) =>
+            (Band(g, a.Item1, a.Item2), Band(g, b.Item1, b.Item2), Band(g, c.Item1, c.Item2));
+    }
+
+    [Fact]
+    public async Task InvestedSavings_CountsTransfersToSavingsAccountsAndBuysPerDepot()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var s = await CreateAsync(db);
+        var tagesgeld = await db.CreateAccountAsync("Tagesgeld", 0m, MoneyPenny.Domain.Banking.AccountType.Savings, new DateOnly(2024, 1, 1));
+        var transactions = new TransactionService(db.Factory);
+        await transactions.SaveTransferAsync(new TransferDraft(null, s.Giro, tagesgeld, new DateOnly(2025, 3, 5), 300m, "Sparen"));
+        await transactions.SaveTransferAsync(new TransferDraft(null, tagesgeld, s.Giro, new DateOnly(2025, 3, 20), 50m, "Entnahme"));
+        await s.Transactions.SaveAsync(Draft(s, SecurityTransactionType.Buy, "2025-03-10", 2.5m, 100));
+        var reports = new CashflowReportService(db.Factory);
+
+        var result = await reports.GetInvestedSavingsAsync(new DateOnly(2025, 3, 1), new DateOnly(2025, 3, 31));
+
+        Assert.Equal([new SavingsTarget("Tagesgeld", 250m), new SavingsTarget("ING Depot", 250m)], result.Targets);
+        Assert.Equal(500m, result.Total);
+        Assert.Equal(0m, (await reports.GetInvestedSavingsAsync(new DateOnly(2025, 3, 1), new DateOnly(2025, 3, 31),
+            new HashSet<int> { tagesgeld })).Total);
     }
 }

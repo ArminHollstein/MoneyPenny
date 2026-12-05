@@ -14,8 +14,10 @@ public sealed class MoneyFlowService(IUnitOfWorkFactory uowFactory)
 {
     /// <param name="accountIds">Nur diese Konten; <c>null</c> = alle nicht archivierten.</param>
     /// <param name="onlyMovements">Anfangs- und Endbestand weglassen.</param>
+    /// <param name="maxCategoryLevels">Höchstens so viele Ebenen des Ausgabenbaums; <c>null</c> = alle.</param>
+    /// <param name="includeCounterparties">Hinter den Ausgabenkategorien ihre Gegenseiten zeigen.</param>
     public async Task<MoneyFlowGraph> GetAsync(DateOnly from, DateOnly to, IReadOnlySet<int>? accountIds = null, bool onlyMovements = false,
-        CancellationToken ct = default)
+        int? maxCategoryLevels = null, bool includeCounterparties = false, CancellationToken ct = default)
     {
         await using var uow = uowFactory.Create();
         var all = await uow.Accounts.GetAllAsync(includeArchived: true, ct);
@@ -38,6 +40,6 @@ public sealed class MoneyFlowService(IUnitOfWorkFactory uowFactory)
                 BalanceCalculator.BalanceAt(a, accountEntries, to));
         }).ToList();
         return MoneyFlowBuilder.Build(flowAccounts, entries, excluded, await uow.LoadClassifierAsync(ct),
-            all.ToDictionary(a => a.Id, a => a.Name), onlyMovements);
+            all.ToDictionary(a => a.Id, a => a.Name), onlyMovements, maxCategoryLevels, includeCounterparties);
     }
 }

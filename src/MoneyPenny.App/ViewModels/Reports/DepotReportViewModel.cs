@@ -1,17 +1,21 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using MoneyPenny.App.Infrastructure;
 using MoneyPenny.Application.Reports;
 using MoneyPenny.Domain.Common;
+using MoneyPenny.Domain.Investments;
+using MoneyPenny.Domain.Reporting;
 
 namespace MoneyPenny.App.ViewModels.Reports;
 
 /// <summary>
 /// Depotwert gegenüber Einstand im Zeitraum, Veränderung aufgeteilt in eingezahlt und Kursentwicklung, Dividenden je Jahr
-/// und Dividendenprognose – für alle Depots oder eines.
+/// und Dividendenprognose – für alle Depots oder eines. Dazu ein Sankey-Diagramm, woraus sich der Depotwert zusammensetzt.
 /// </summary>
-public sealed partial class DepotReportViewModel(WealthReportService reports, DialogService dialogs) : PageViewModel(dialogs)
+public sealed partial class DepotReportViewModel(WealthReportService reports, DepotFlowService flows, AppSettingsStore settings,
+    DialogService dialogs) : PageViewModel(dialogs)
 {
     /// <summary>Ausgewerteter Zeitraum, höchstens bis heute.</summary>
     public DateRange? Period { get; set; }
@@ -80,6 +84,45 @@ public sealed partial class DepotReportViewModel(WealthReportService reports, Di
     [ObservableProperty]
     public partial Axis[] DividendMoneyAxes { get; set; } = [];
 
+    /// <summary>Depotwert am Anfang, Käufe, Dividenden und Kursgewinn → Depots → Gebühren, Steuern, Verkäufe und Depotwert am Ende.</summary>
+    [ObservableProperty]
+    public partial SankeyDiagram? FlowDiagram { get; set; }
+
+    /// <summary>Hinweise zum Depot-Sankey, z. B. Positionen ohne Kurs.</summary>
+    [ObservableProperty]
+    public partial string? FlowHintsText { get; set; }
+
+    /// <summary>Stufe des Depot-Sankeys: 1 = Depotwert am Ende, 2 = je Wertpapiergruppe, 3 = je Position.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FlowLevelsText))]
+    [NotifyCanExecuteChangedFor(nameof(FewerFlowLevelsCommand), nameof(MoreFlowLevelsCommand))]
+    public partial int FlowLevels { get; set; } = DepotFlowBuilder.MaxLevels;
+
+    public string FlowLevelsText => $"Ebenen {FlowLevels}/{DepotFlowBuilder.MaxLevels}" + FlowLevels switch
+    {
+        2 => " · nach Art",
+        3 => " · nach Position",
+        _ => "",
+    };
+
+    private bool CanShowFewerFlowLevels() => FlowLevels > 1;
+
+    private bool CanShowMoreFlowLevels() => FlowLevels < DepotFlowBuilder.MaxLevels;
+
+    [RelayCommand(CanExecute = nameof(CanShowFewerFlowLevels))]
+    private Task FewerFlowLevels() => ChangeFlowLevelsAsync(FlowLevels - 1);
+
+    [RelayCommand(CanExecute = nameof(CanShowMoreFlowLevels))]
+    private Task MoreFlowLevels() => ChangeFlowLevelsAsync(FlowLevels + 1);
+
+    /// <summary>Die volle Tiefe wird als „alle“ gespeichert, wie im Geldfluss.</summary>
+    private Task ChangeFlowLevelsAsync(int levels)
+    {
+        settings.Current.DepotFlowLevels = levels >= DepotFlowBuilder.MaxLevels ? null : levels;
+        settings.Save();
+        return Period is { From: { } from, To: { } to } ? RunAsync(() => LoadFlowAsync(from, to)) : Task.CompletedTask;
+    }
+
     protected override async Task LoadAsync()
     {
         if (Period is not { From: { } from, To: { } to })
@@ -126,5 +169,18 @@ public sealed partial class DepotReportViewModel(WealthReportService reports, Di
             Charts.StackedColumns("Netto", report.Dividends.Select(d => d.Net), ChartColors.Income),
             Charts.StackedColumns("Steuern", report.Dividends.Select(d => d.Taxes), ChartColors.Fixed),
         ];
+        await LoadFlowAsync(from, to);
     }
+
+    private async Task LoadFlowAsync(DateOnly from, DateOnly to)
+    {
+        FlowLevels = Math.Clamp(settings.Current.DepotFlowLevels ?? DepotFlowBuilder.MaxLevels, 1, DepotFlowBuilder.MaxLevels);
+        var flow = await flows.GetAsync(from, to, DepotId, FlowLevels, GroupOf);
+        FlowDiagram = SankeyLayout.Arrange(flow.Nodes, flow.Links);
+        FlowHintsText = flow.Hints.Count == 0 ? null : string.Join(Environment.NewLine, flow.Hints);
+    }
+
+    /// <summary>Gruppe im Depot-Sankey: Wertpapiertyp in der Mehrzahl, Edelmetalle nach Metall (Gold, Silber).</summary>
+    private static string GroupOf(Security security) =>
+        security.Metal is { } metal ? DisplayNames.Of(metal) : DisplayNames.Plural(security.Type);
 }

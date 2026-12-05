@@ -38,6 +38,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<CashflowReportService>();
         services.AddSingleton<WealthReportService>();
         services.AddSingleton<MoneyFlowService>();
+        services.AddSingleton<DepotFlowService>();
         services.AddSingleton<TaxYearReportService>();
         services.AddSingleton<BudgetService>();
         services.AddSingleton<RecurringPaymentService>();

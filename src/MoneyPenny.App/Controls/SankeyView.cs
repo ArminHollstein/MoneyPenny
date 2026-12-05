@@ -6,8 +6,11 @@ using MoneyPenny.Domain.Reporting;
 
 namespace MoneyPenny.App.Controls;
 
-/// <summary>Knoten auf der Zeichenfläche; <see cref="ShowLabel"/>, wenn er hoch genug für eine Beschriftung ist.</summary>
-public sealed record SankeyNodeView(PlacedSankeyNode Node, Rect Bounds, bool ShowLabel);
+/// <summary>
+/// Knoten auf der Zeichenfläche; <see cref="ShowLabel"/>, wenn er hoch genug für eine Beschriftung ist. <see cref="LabelWidth"/>:
+/// Platz für die Beschriftung rechts daneben – bis zur nächsten Spalte, in der letzten Spalte <see cref="SankeyView.LabelSpace"/>.
+/// </summary>
+public sealed record SankeyNodeView(PlacedSankeyNode Node, Rect Bounds, bool ShowLabel, double LabelWidth);
 
 /// <summary>Band auf der Zeichenfläche: Oberkante am rechten Rand der Quelle und am linken Rand des Ziels.</summary>
 public sealed record SankeyLinkView(PlacedSankeyLink Link, PlacedSankeyNode Source, PlacedSankeyNode Target, Point SourceTop, Point TargetTop,
@@ -21,8 +24,11 @@ public sealed record SankeyLinkView(PlacedSankeyLink Link, PlacedSankeyNode Sour
 public static class SankeyView
 {
     public const double NodeWidth = 10;
-    public const double LabelSpace = 170;
+    public const double LabelSpace = 210;
     public const double Padding = 6;
+
+    /// <summary>Abstand der Beschriftung zum Knoten und zur nächsten Spalte.</summary>
+    public const double LabelGap = 8;
 
     /// <summary>Kleinere Knoten bekommen keine Beschriftung (sie überlappte die Nachbarn); der Tooltip nennt sie trotzdem.</summary>
     public const double MinLabelHeight = 16;
@@ -43,7 +49,8 @@ public static class SankeyView
         var nodes = diagram.Nodes.Select(n =>
         {
             var bounds = new Rect(X(n.Node.Column), Padding + n.Y * scaleY, NodeWidth, Math.Max(n.Height * scaleY, 1));
-            return new SankeyNodeView(n, bounds, bounds.Height >= MinLabelHeight);
+            var labelWidth = n.Node.Column < diagram.Columns - 1 ? Math.Max(columnStep - NodeWidth - LabelGap, LabelSpace) : LabelSpace;
+            return new SankeyNodeView(n, bounds, bounds.Height >= MinLabelHeight, labelWidth - LabelGap);
         }).ToList();
         var byId = diagram.Nodes.ToDictionary(n => n.Node.Id);
         var links = diagram.Links.Select(l =>

@@ -29,4 +29,9 @@ public static class AccountTypeExtensions
         AccountType.FixedDeposit or AccountType.Loan or AccountType.BuildingSavings or AccountType.CapitalFormingSavings;
 
     public static bool RequiresBank(this AccountType type) => type is not (AccountType.Cash or AccountType.Wallet);
+
+    /// <summary>Anlagekonto: Geld, das hierhin umgebucht wird, gilt als angelegt (Anlagequote).</summary>
+    public static bool IsSavings(this AccountType type) => type is
+        AccountType.Savings or AccountType.FixedDeposit or AccountType.SavingsBook
+        or AccountType.BuildingSavings or AccountType.CapitalFormingSavings;
 }

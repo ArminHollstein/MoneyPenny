@@ -234,6 +234,16 @@ public sealed partial class SettingsViewModel(
     [RelayCommand]
     private Task CheckForUpdatesAsync() => updates.CheckNowAsync();
 
+    [RelayCommand]
+    private void OpenThirdPartyNotices()
+    {
+        if (!ThirdPartyNotices.TryOpen())
+        {
+            Dialogs.ShowInfo("Lizenzhinweise nicht gefunden",
+                $@"{ThirdPartyNotices.FileName} liegt nur der installierten Version bei (erzeugt von build\publish.ps1).");
+        }
+    }
+
     partial void OnOnlinePricesAllowedChanged(bool value)
     {
         if (value != settings.Current.OnlinePricesAllowed)

@@ -31,6 +31,16 @@ public class SankeyChartTests
     }
 
     [Fact]
+    public void Labels_UseTheSpaceUpToTheNextColumn_TheLastColumnItsReservedSpace()
+    {
+        var nodes = SankeyView.Arrange(Diagram(), 1000, 212).Nodes;
+
+        var columnStep = 1000 - SankeyView.NodeWidth - SankeyView.LabelSpace - 2 * SankeyView.Padding;
+        Assert.Equal(columnStep - SankeyView.NodeWidth - 2 * SankeyView.LabelGap, nodes.Single(n => n.Node.Node.Id == "Giro").LabelWidth, 6);
+        Assert.Equal(SankeyView.LabelSpace - SankeyView.LabelGap, nodes.Single(n => n.Node.Node.Id == "Wohnen").LabelWidth, 6);
+    }
+
+    [Fact]
     public void SmallNodes_GetNoLabel_UntilZoomedIn()
     {
         Assert.All(SankeyView.Arrange(Diagram(), 400, 22).Nodes, n => Assert.False(n.ShowLabel));
