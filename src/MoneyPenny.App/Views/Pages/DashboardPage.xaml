@@ -10,6 +10,50 @@
     d:DataContext="{d:DesignInstance vm:DashboardViewModel}"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     mc:Ignorable="d">
+    <Page.Resources>
+        <!--  Zeile der Kachel „Verfügbar“ und ihres Tooltips: Text links, Betrag rechtsbündig; Darstellung je Zeilenart  -->
+        <DataTemplate x:Key="BreakdownRow" DataType="{x:Type vm:BreakdownRow}">
+            <Border x:Name="Row" Margin="0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Label" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Amount" Grid.Column="1" Margin="16,0,0,0" Text="{Binding Amount}" TextAlignment="Right" />
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="Header">
+                    <Setter TargetName="Row" Property="Margin" Value="0,10,0,3" />
+                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="Label" Property="Grid.ColumnSpan" Value="2" />
+                    <Setter TargetName="Label" Property="TextTrimming" Value="None" />
+                    <Setter TargetName="Label" Property="TextWrapping" Value="Wrap" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="SubItem">
+                    <Setter TargetName="Label" Property="Margin" Value="14,0,0,0" />
+                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <Setter TargetName="Amount" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Total">
+                    <Setter TargetName="Row" Property="BorderThickness" Value="0,1,0,0" />
+                    <Setter TargetName="Row" Property="Padding" Value="0,3,0,0" />
+                    <Setter TargetName="Row" Property="Margin" Value="0,3,0,1" />
+                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="Amount" Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Note">
+                    <Setter TargetName="Row" Property="Margin" Value="0,10,0,0" />
+                    <Setter TargetName="Label" Property="Grid.ColumnSpan" Value="2" />
+                    <Setter TargetName="Label" Property="TextTrimming" Value="None" />
+                    <Setter TargetName="Label" Property="TextWrapping" Value="Wrap" />
+                    <Setter TargetName="Label" Property="FontSize" Value="11" />
+                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Page.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="36,12,36,36">
 
@@ -94,8 +138,15 @@
 
                 <!--  Verfügbar (Girokonten seit Monatsbeginn), Klick führt zu Abos & Verträge; ohne Girokonto wie früher die Einnahmen  -->
                 <Button Grid.Column="2" Command="{Binding OpenRecurringCommand}" Style="{StaticResource CardButton}"
-                        ToolTip="{Binding AvailableToolTip}" ToolTipService.ShowDuration="60000"
+                        ToolTipService.ShowDuration="60000"
                         Visibility="{Binding HasAvailable, Converter={StaticResource BoolToVisibility}}">
+                    <Button.ToolTip>
+                        <!--  WPF-UI begrenzt Tooltips schmal – ohne eigene MaxWidth fiele die Betragsspalte weg  -->
+                        <ToolTip MaxWidth="480">
+                            <ItemsControl Width="420" Focusable="False" ItemTemplate="{StaticResource BreakdownRow}"
+                                          ItemsSource="{Binding AvailableTile.ToolTipRows}" />
+                        </ToolTip>
+                    </Button.ToolTip>
                     <StackPanel>
                         <DockPanel>
                             <Border Width="32" Height="32" Background="{DynamicResource SystemFillColorSuccessBackgroundBrush}" CornerRadius="10" DockPanel.Dock="Left">
@@ -104,12 +155,11 @@
                             <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding AvailableTitle}" />
                         </DockPanel>
                         <TextBlock Margin="0,12,0,0" Style="{StaticResource BigNumber}" Text="{Binding Available.Current, Converter={StaticResource Money}}" />
-                        <ProgressBar Height="4" Margin="0,6,0,4" Maximum="100" Value="{Binding AvailableSpentPercent, Mode=OneWay}" />
-                        <TextBlock Style="{StaticResource Caption}" Text="{Binding AvailableSummary}" />
-                        <TextBlock Style="{StaticResource Caption}" Text="{Binding UpcomingSummary}" TextWrapping="Wrap"
-                                   Visibility="{Binding UpcomingSummary, Converter={StaticResource HasValueToVisibility}}" />
-                        <TextBlock Style="{StaticResource Caption}" Text="{Binding ForecastSummary}" TextWrapping="Wrap"
-                                   Visibility="{Binding ForecastSummary, Converter={StaticResource HasValueToVisibility}}" />
+                        <ProgressBar Height="4" Margin="0,6,0,4" Maximum="100" Value="{Binding AvailableTile.SpentPercent, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{Binding AvailableTile.SpentText}"
+                                   Visibility="{Binding AvailableTile.SpentText, Converter={StaticResource HasValueToVisibility}}" />
+                        <ItemsControl Margin="0,8,0,0" Focusable="False" FontSize="12" ItemTemplate="{StaticResource BreakdownRow}"
+                                      ItemsSource="{Binding AvailableTile.Rows}" />
                     </StackPanel>
                 </Button>
                 <Border Grid.Column="2" Style="{StaticResource Card}"

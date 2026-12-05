@@ -117,6 +117,8 @@ darunter die übliche Erklärung.
 
 ![Die Übersicht mit Nettovermögen, verfügbarem Geld, Kontoständen und letzten Buchungen](images/uebersicht.png)
 
+![Der Tooltip der Kachel „Verfügbar“: Rechnung seit Monatsbeginn, was noch fällig ist und die übliche variable Ausgabe](images/uebersicht-verfuegbar.png)
+
 Die Startseite zeigt auf einen Blick:
 
 | Bereich | Inhalt |

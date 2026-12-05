@@ -45,6 +45,7 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
         await WaitAsync();
 
         await PageAsync("uebersicht", typeof(DashboardPage));
+        await ToolTipAsync("uebersicht-verfuegbar", main.RootNavigation);
         await PageAsync("konten", typeof(AccountsPage));
         await PageAsync("buchungen", typeof(TransactionsPage));
         await PageAsync("import", typeof(ImportPage));
@@ -160,15 +161,51 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
     private static Task WaitAsync(TimeSpan? delay = null) => Task.Delay(delay ?? Settle);
 
     /// <summary>Rendert den Fensterinhalt auf dem Hintergrund des Designs (Mica wäre im Bild durchsichtig).</summary>
-    private void Save(Window window, string name)
+    /// <summary>
+    /// Öffnet den Tooltip der Kachel „Verfügbar“ (die Schaltfläche mit dem Befehl <c>OpenRecurringCommand</c>), fotografiert ihn
+    /// und schließt ihn wieder. Fehlt die Kachel (kein Girokonto), entfällt das Bild.
+    /// </summary>
+    private async Task ToolTipAsync(string name, DependencyObject root)
     {
-        if (window.Content is not FrameworkElement root)
+        var button = Descendants(root).OfType<System.Windows.Controls.Button>()
+            .FirstOrDefault(b => b.Command is { } command && b.DataContext is ViewModels.DashboardViewModel vm && command == vm.OpenRecurringCommand);
+        if (button?.ToolTip is not System.Windows.Controls.ToolTip tip)
         {
             return;
         }
-        window.UpdateLayout();
+        tip.PlacementTarget = button;
+        tip.IsOpen = true;
+        await WaitAsync(TimeSpan.FromSeconds(1));
+        Save(tip, tip, name);
+        tip.IsOpen = false;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var descendant in Descendants(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private void Save(Window window, string name)
+    {
+        if (window.Content is FrameworkElement root)
+        {
+            window.UpdateLayout();
+            Save(root, window, name);
+        }
+    }
+
+    private void Save(FrameworkElement root, Visual dpiSource, string name)
+    {
         var size = new Size(root.ActualWidth, root.ActualHeight);
-        var dpi = VisualTreeHelper.GetDpi(window);
+        var dpi = VisualTreeHelper.GetDpi(dpiSource);
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {

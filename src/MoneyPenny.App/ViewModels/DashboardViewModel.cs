@@ -37,7 +37,7 @@ public sealed partial class DashboardViewModel(
     public string TodayText => DateTime.Today.ToString("dddd, d. MMMM yyyy", MoneyFormat.Culture);
     public string MonthName => DateTime.Today.ToString("MMMM yyyy", MoneyFormat.Culture);
     public string LastFullMonthName => DateTime.Today.AddMonths(-1).ToString("MMMM yyyy", MoneyFormat.Culture);
-    public string AvailableTitle => $"Verfügbar im {DateTime.Today.ToString("MMMM", MoneyFormat.Culture)}";
+    public string AvailableTitle => "Verfügbar";
 
     [ObservableProperty]
     public partial decimal NetWorth { get; set; }
@@ -70,22 +70,9 @@ public sealed partial class DashboardViewModel(
 
     public bool HasAvailable => Available is not null;
 
+    /// <summary>Wertezeilen der Kachel und Rechnung im Tooltip; <c>null</c> ohne Girokonto.</summary>
     [ObservableProperty]
-    public partial string AvailableSummary { get; set; } = "";
-
-    [ObservableProperty]
-    public partial double AvailableSpentPercent { get; set; }
-
-    [ObservableProperty]
-    public partial string? AvailableToolTip { get; set; }
-
-    /// <summary>"noch fällig bis 31.12.: … · frei …"; <c>null</c>, wenn bis Monatsende keine erkannte Ausgabe mehr kommt.</summary>
-    [ObservableProperty]
-    public partial string? UpcomingSummary { get; set; }
-
-    /// <summary>"nach üblichen Ausgaben voraussichtlich ~ …"; <c>null</c>, wenn für eine Schätzung Daten fehlen.</summary>
-    [ObservableProperty]
-    public partial string? ForecastSummary { get; set; }
+    public partial AvailableTile? AvailableTile { get; set; }
 
     [ObservableProperty]
     public partial int UncategorizedCount { get; set; }
@@ -122,24 +109,7 @@ public sealed partial class DashboardViewModel(
     private void ShowAvailable(AvailableMoney? available, UpcomingPaymentList upcoming, VariableSpendingEstimate? variableSpending)
     {
         Available = available;
-        if (available is null)
-        {
-            UpcomingSummary = null;
-            ForecastSummary = null;
-            return;
-        }
-        var today = DateConversions.Today;
-        AvailableSummary = AvailableMoneyText.Summary(available);
-        AvailableSpentPercent = AvailableMoneyText.SpentPercent(available);
-        UpcomingSummary = UpcomingPaymentsText.Summary(upcoming, available.Current, today);
-        ForecastSummary = variableSpending is null ? null : VariableSpendingText.Summary(available.Current, upcoming, variableSpending);
-        AvailableToolTip = string.Join(Environment.NewLine + Environment.NewLine, new[]
-        {
-            AvailableMoneyText.ToolTip(available, new DateOnly(today.Year, today.Month, 1)),
-            UpcomingPaymentsText.ToolTip(upcoming, today),
-            variableSpending is null ? "" : VariableSpendingText.ToolTip(available.Current, upcoming, variableSpending),
-            "Klick: Auswertungen › Abos & Verträge",
-        }.Where(part => part.Length > 0));
+        AvailableTile = available is null ? null : AvailableTile.Build(available, upcoming, variableSpending, DateConversions.Today);
     }
 
     /// <summary>"ggü. 1.–23. Okt." – der Vormonat wird nur bis zum selben Tag verglichen.</summary>
