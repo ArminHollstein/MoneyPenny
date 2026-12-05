@@ -495,4 +495,4 @@ artifacts/
 !src/MoneyPenny.App/Properties/PublishProfiles/win-x64.pubxml
 
 # Persönliche Beispielbelege (PDF-Import) – nie committen
-Assets/
+/Assets/
