@@ -1,8 +1,30 @@
-# MoneyPenny
+<p align="center">
+  <img src="src/MoneyPenny.App/Assets/MoneyPenny.png" width="120" alt="MoneyPenny-Logo">
+</p>
 
-Private Finanzverwaltung für Windows: Konten, Buchungen, Kategorien, CSV-Import – lokal und verschlüsselt.
+<h1 align="center">MoneyPenny</h1>
 
-Für Anwender: [Bedienungsanleitung](docs/Bedienungsanleitung.md)
+<p align="center">Private Finanzverwaltung für Windows – lokal und verschlüsselt.</p>
+
+<p align="center">
+  <img src="docs/images/uebersicht.png" width="820" alt="Die Übersicht von MoneyPenny mit Beispieldaten">
+</p>
+
+Konten, Buchungen und Depots an einem Ort: Kontoauszüge importieren (CSV, ING-PDF), Ausgaben automatisch kategorisieren,
+Kassenbons erfassen und auswerten, wohin das Geld fließt. Alle Daten bleiben verschlüsselt auf dem eigenen Rechner – es gibt
+keine Cloud und kein Konto.
+
+## Installieren
+
+1. Unter **[Releases](../../releases)** die neueste `MoneyPenny-<Version>-Setup.exe` herunterladen und starten – keine
+   Administratorrechte nötig.
+2. Windows SmartScreen warnt, weil das Programm nicht signiert ist: **Weitere Informationen › Trotzdem ausführen**.
+3. Beim ersten Start ein Passwort festlegen. **Ohne Passwort und ohne Sicherung sind die Daten nicht wiederherstellbar.**
+
+Hilfe: in der App **F1** oder die [Bedienungsanleitung](docs/Bedienungsanleitung.md).
+
+Voraussetzung: Windows 10/11 (64 Bit). Der Import kennt die Kontoauszüge der ING; für andere Banken lassen sich
+CSV-Profile anlegen. Privat entwickelt, ohne Gewähr – Lizenz: [MIT](LICENSE).
 
 ## Entwicklung
 
@@ -16,6 +38,7 @@ Für Anwender: [Bedienungsanleitung](docs/Bedienungsanleitung.md)
 | Beispiel-Datenbank öffnen (Debug) | `$env:MONEYPENNY_DEV_PASSWORD='test'; dotnet run --project src/MoneyPenny.App -- --db artifacts\sample\beispiel.db` (ohne die Variable fragt die App nach dem Passwort) |
 | Bedienungsanleitung als PDF | `.\build\make-manual-pdf.ps1 [-OutputPath <Datei>]` (Pandoc und Edge nötig; Standard: `artifacts\demo\Bedienungsanleitung.pdf`) |
 | Screenshots der Anleitung | `.\build\make-screenshots.ps1` (Beispiel-Datenbank, Debug-Build; schreibt `docs\images`, Fenster dabei nicht bedienen) |
+| Vorschaubild für GitHub | `msedge --headless=new --hide-scrollbars --window-size=1280,640 --screenshot=<Pfad>\docs\images\social-preview.png build\branding\social-preview.html` (danach unter Settings › General › Social preview hochladen) |
 | Vorführpaket (Exe + Beispiel-DB + Startskript) | `.\build\make-demo-stick.ps1 [-Destination J:\Ulli\MoneyPenny] [-Open]` (baut `artifacts\demo\` samt Bedienungsanleitung als PDF und nennt am Ende den Ergebnispfad, `-Open` zeigt ihn im Explorer; Start per `Start-Demo.cmd`, Passwort `test`) |
 
 Startparameter der App:
