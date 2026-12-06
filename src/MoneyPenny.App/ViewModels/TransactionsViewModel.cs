@@ -43,14 +43,16 @@ public sealed partial class TransactionsViewModel : PageViewModel, IFilterState
     private readonly EditorLauncher _editors;
     private readonly CounterpartyLinkService _counterpartyLinks;
     private readonly CashflowReportService _reports;
+    private readonly SearchCompletionService _searchCompletion;
     private readonly DispatcherTimer _searchDebounce;
     private bool _suppressReload;
 
     public TransactionsViewModel(TransactionService transactions, SecurityTransactionService depotTransactions, LookupService lookup,
         EditorLauncher editors, CashflowReportService reports, INavigationService navigation, DialogService dialogs,
-        CounterpartyLinkService counterpartyLinks)
+        CounterpartyLinkService counterpartyLinks, SearchCompletionService searchCompletion)
         : base(dialogs)
     {
+        _searchCompletion = searchCompletion;
         _counterpartyLinks = counterpartyLinks;
         _navigation = navigation;
         _transactions = transactions;
@@ -140,9 +142,13 @@ public sealed partial class TransactionsViewModel : PageViewModel, IFilterState
     [ObservableProperty]
     public partial string? SearchError { get; set; }
 
+    /// <summary>Werte für die Autovervollständigung im Suchfeld (Kategorien, Tags, Konten …), bei jedem Laden aktualisiert.</summary>
+    [ObservableProperty]
+    public partial ISearchCompletionData? SearchSuggestions { get; set; }
+
     /// <summary>Kennungen für die Syntaxhilfe am Suchfeld, aus denselben Feldern wie die Suche.</summary>
     public IReadOnlyList<SearchHelpRow> SearchHelp { get; } = SearchFields.All
-        .Select(f => new SearchHelpRow(string.Join("  ", f.Keys.Select(k => k + ":")), f.Description, f.Example))
+        .Select(f => new SearchHelpRow(f.KeyLabel, f.Description, f.Example))
         .ToList();
 
     [ObservableProperty]
@@ -337,6 +343,7 @@ public sealed partial class TransactionsViewModel : PageViewModel, IFilterState
             SelectedAccount = Accounts.FirstOrDefault(a => a.Id == accountId) ?? LookupService.AllAccounts;
             SelectedCategory = Categories.FirstOrDefault(c => c.Id == categoryId) ?? LookupService.AllCategories;
             Period.Refresh(await _reports.GetFirstBookingDateAsync());
+            SearchSuggestions = await _searchCompletion.GetDataAsync(DateOnly.FromDateTime(DateTime.Today));
         }
         finally
         {

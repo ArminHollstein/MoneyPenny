@@ -118,10 +118,11 @@
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bg" Padding="12,10" Background="Transparent" CornerRadius="8">
+                    <Border x:Name="Bg" Padding="12,10" Background="{TemplateBinding Background}" CornerRadius="8">
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -251,4 +252,20 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!--  Vorschlag der Autovervollständigung im Suchfeld (controls:SearchAutoComplete): Farbpunkt, Kennung/Wert, Beschreibung  -->
+    <DataTemplate x:Key="SearchCompletionItemTemplate">
+        <Grid Margin="0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="18" />
+                <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="SearchCompletionLabel" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Ellipse Width="10" Height="10" HorizontalAlignment="Left" VerticalAlignment="Center"
+                     Fill="{Binding Color, Converter={StaticResource HexToBrush}}"
+                     Visibility="{Binding Color, Converter={StaticResource HasValueToVisibility}}" />
+            <TextBlock Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center" FontFamily="Consolas" Text="{Binding Label}" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding Description}" />
+        </Grid>
+    </DataTemplate>
 </ResourceDictionary>

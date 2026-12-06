@@ -1,0 +1,65 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung! **Dieses Issue ist öffentlich:** bitte keine echten Kontoauszüge, Kassenbons, IBANs, Namen
+        oder Beträge einfügen. Screenshots am besten mit erfundenen Daten oder geschwärzt.
+        Sicherheitslücken bitte **nicht hier**, sondern vertraulich melden (siehe SECURITY.md).
+  - type: textarea
+    id: beschreibung
+    attributes:
+      label: Was ist passiert?
+      description: Kurz beschreiben, was falsch läuft.
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Seite „Buchungen“ öffnen
+        2. …
+        3. Fehlermeldung erscheint
+    validations:
+      required: true
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Was hättest du erwartet?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MoneyPenny-Version
+      description: Steht unten in den Einstellungen.
+      placeholder: z. B. 0.7.0
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows-Version
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: textarea
+    id: import
+    attributes:
+      label: Betrifft es einen Import?
+      description: |
+        Bank, Dateiart (CSV, PDF, Kassenbon) und – bei CSV – die Spaltenüberschriften und eine **erfundene** Beispielzeile.
+        Bitte keine echte Datei anhängen.
+  - type: textarea
+    id: log
+    attributes:
+      label: Auszug aus dem Protokoll
+      description: |
+        Optional. Die Protokolle liegen unter `%LOCALAPPDATA%\MoneyPenny\logs`. Nur den Ausschnitt um den Fehler einfügen
+        und vorher auf persönliche Angaben prüfen.
+      render: text

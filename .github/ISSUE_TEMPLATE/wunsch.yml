@@ -1,0 +1,38 @@
+name: Wunsch oder Idee
+description: Eine neue Funktion oder Verbesserung vorschlagen.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Idee! **Dieses Issue ist öffentlich:** bitte keine echten Bank- oder Kontodaten einfügen.
+  - type: textarea
+    id: anliegen
+    attributes:
+      label: Worum geht es?
+      description: Welches Problem möchtest du lösen, oder was fehlt dir?
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Wie könnte es aussehen?
+      description: Ablauf aus deiner Sicht, gern mit Skizze.
+  - type: textarea
+    id: alternativen
+    attributes:
+      label: Wie behilfst du dich bisher?
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      options:
+        - Übersicht
+        - Konten und Buchungen
+        - Import (CSV, PDF, Kassenbon)
+        - Kategorien und Regeln
+        - Depot und Kurse
+        - Auswertungen
+        - Einstellungen und Sicherung
+        - MCP-Server
+        - Sonstiges

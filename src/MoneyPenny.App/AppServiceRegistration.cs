@@ -73,6 +73,7 @@ internal static class AppServiceRegistration
         // Reiter der Auswertungsseite
         services.AddSingleton<CashflowReportViewModel>();
         services.AddSingleton<CategoryReportViewModel>();
+        services.AddSingleton<CategoryTrendViewModel>();
         services.AddSingleton<WealthReportViewModel>();
         services.AddSingleton<DepotReportViewModel>();
         services.AddSingleton<BudgetsViewModel>();

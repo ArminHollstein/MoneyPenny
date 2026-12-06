@@ -13,6 +13,9 @@ public abstract class SearchField(IReadOnlyList<string> keys, string description
     /// <summary>Kennungen ohne Doppelpunkt, die erste ist die Kurzform.</summary>
     public IReadOnlyList<string> Keys { get; } = keys;
 
+    /// <summary>Alle Kennungen zum Anzeigen, z. B. <c>t:  tag:</c> (Syntaxhilfe, Autovervollständigung).</summary>
+    public string KeyLabel => string.Join("  ", Keys.Select(k => k + ":"));
+
     public string Description { get; } = description;
     public string Example { get; } = example;
 
@@ -20,16 +23,23 @@ public abstract class SearchField(IReadOnlyList<string> keys, string description
 
     /// <summary>Bedingung „dieses Feld ist leer“ für <c>ohne:</c>; <c>null</c>, wenn das Feld immer einen Wert hat.</summary>
     internal virtual ISearchNode? CreateEmptyNode() => null;
+
+    /// <summary>Werte, die die Autovervollständigung nach der Kennung vorschlägt; leer, wenn es keine sinnvollen gibt.</summary>
+    internal virtual IEnumerable<SearchCompletionValue> CompletionValues(ISearchCompletionData data) => [];
 }
 
 /// <summary>Textfeld(er) einer Buchung; Vergleich per enthält, genau oder Regex.</summary>
 internal sealed class TextSearchField(IReadOnlyList<string> keys, string description, string example,
     Func<Transaction, SearchContext, IEnumerable<string?>> values,
-    Func<Transaction, bool>? isEmpty = null) : SearchField(keys, description, example)
+    Func<Transaction, bool>? isEmpty = null,
+    Func<ISearchCompletionData, IEnumerable<SearchCompletionValue>>? completions = null) : SearchField(keys, description, example)
 {
     public Func<Transaction, SearchContext, IEnumerable<string?>> Values { get; } = values;
 
     internal override ISearchNode CreateNode(SearchTerm term) => new TextNode(Values, TextMatcher.For(term));
+
+    internal override IEnumerable<SearchCompletionValue> CompletionValues(ISearchCompletionData data) =>
+        completions?.Invoke(data) ?? [];
 
     internal override ISearchNode? CreateEmptyNode() => new PredicateNode((t, context) =>
         isEmpty?.Invoke(t) ?? !Values(t, context).Any(text => !string.IsNullOrWhiteSpace(text)));
@@ -84,6 +94,20 @@ internal sealed class DateSearchField(IReadOnlyList<string> keys, string descrip
     }
 
     internal override ISearchNode? CreateEmptyNode() => canBeEmpty ? new PredicateNode((t, _) => selector(t) is null) : null;
+
+    internal override IEnumerable<SearchCompletionValue> CompletionValues(ISearchCompletionData data)
+    {
+        var today = data.Today;
+        var lastMonth = today.AddMonths(-1);
+        return
+        [
+            new($"{today.Day}.{today.Month}.{today.Year}", "Heute"),
+            new($"{today.Month}.{today.Year}", "Dieser Monat"),
+            new($"{lastMonth.Month}.{lastMonth.Year}", "Vormonat"),
+            new($"{today.Year}", "Dieses Jahr"),
+            new($"{today.Year - 1}", "Vorjahr"),
+        ];
+    }
 }
 
 /// <summary>Fixkosten oder variable Kosten (<c>kosten:fix</c>, <c>kosten:var</c>).</summary>
@@ -96,6 +120,9 @@ internal sealed class CostKindSearchField() : SearchField(["kosten"], "Fixkosten
         "var" or "variabel" or "variable" => new CostKindNode(CostKind.Variable),
         _ => throw new SearchQueryException($"„kosten:“ erwartet fix oder var, nicht „{term.Value}“.", term.Position),
     };
+
+    internal override IEnumerable<SearchCompletionValue> CompletionValues(ISearchCompletionData data) =>
+        [new("fix", "Fixkosten"), new("var", "Variable Kosten")];
 }
 
 /// <summary>Art der Buchung: Einnahme, Ausgabe, Umbuchung oder Wertpapierhandel (<c>art:ein</c>).</summary>
@@ -110,6 +137,9 @@ internal sealed class TypeSearchField() : SearchField(["art"], "Einnahme, Ausgab
         "wp" or "wertpapier" or "wertpapiere" => new TypeNode(TransactionType.SecurityTrade),
         _ => throw new SearchQueryException($"„art:“ erwartet ein, aus, umb oder wp, nicht „{term.Value}“.", term.Position),
     };
+
+    internal override IEnumerable<SearchCompletionValue> CompletionValues(ISearchCompletionData data) =>
+        [new("ein", "Einnahme"), new("aus", "Ausgabe"), new("umb", "Umbuchung"), new("wp", "Wertpapierhandel")];
 }
 
 /// <summary>Merkmal, das zutrifft (<c>aufgeteilt:ja</c>) oder nicht (<c>aufgeteilt:nein</c>).</summary>
@@ -122,6 +152,8 @@ internal sealed class YesNoSearchField(string key, string description, Func<Tran
         "nein" => new PredicateNode((t, context) => !applies(t, context)),
         _ => throw new SearchQueryException($"„{key}:“ erwartet ja oder nein, nicht „{term.Value}“.", term.Position),
     };
+
+    internal override IEnumerable<SearchCompletionValue> CompletionValues(ISearchCompletionData data) => [new("ja"), new("nein")];
 }
 
 /// <summary>Buchungen, bei denen ein Feld leer ist: <c>ohne:k</c> (ohne Kategorie), <c>ohne:t</c> (ohne Tag) …</summary>
@@ -132,6 +164,9 @@ internal sealed class EmptyFieldSearchField() : SearchField(["ohne"], "Feld ist 
         SearchFields.Find(term.Value)?.CreateEmptyNode()
         ?? throw new SearchQueryException(
             $"„ohne:“ kennt „{term.Value}“ nicht – möglich sind {string.Join(", ", SearchFields.EmptyableKeys)}.", term.Position);
+
+    internal override IEnumerable<SearchCompletionValue> CompletionValues(ISearchCompletionData data) =>
+        SearchFields.All.Where(f => f.CreateEmptyNode() is not null).Select(f => new SearchCompletionValue(f.Keys[0], f.Description));
 }
 
 /// <summary>Alle Felder mit Kennung; Begriffe ohne Kennung durchsuchen alle Textfelder.</summary>
@@ -140,9 +175,11 @@ public static class SearchFields
     public static IReadOnlyList<SearchField> All { get; } =
     [
         new TextSearchField(["t", "tag"], "Tags", "t:urlaub, t:=Urlaub",
-            (t, _) => t.Tags.Select(tag => tag.Name)),
+            (t, _) => t.Tags.Select(tag => tag.Name),
+            completions: data => Plain(data.Tags)),
         new TextSearchField(["e", "empf"], "Gegenseite (Empfänger oder Auftraggeber)", "e:rewe",
-            (t, _) => [t.Counterparty]),
+            (t, _) => [t.Counterparty],
+            completions: data => Plain(data.Counterparties)),
         new TextSearchField(["z", "zweck"], "Verwendungszweck", "z:miete",
             (t, _) => [t.Purpose]),
         new TextSearchField(["bt"], "Buchungstext", "bt:lastschrift",
@@ -151,13 +188,16 @@ public static class SearchFields
             (t, _) => t.Splits.Select(s => s.Note).Prepend(t.Notes)),
         new TextSearchField(["k", "kat"], "Kategorie samt Oberkategorien", "k:wohnen",
             (t, context) => CategoryPaths(t, context.Categories),
-            isEmpty: t => t.Kind == TransactionKind.Regular && !t.IsCategorized),
+            isEmpty: t => t.Kind == TransactionKind.Regular && !t.IsCategorized,
+            completions: data => data.Categories),
         new TextSearchField(["ko", "konto"], "Konto", "ko:giro",
-            (t, _) => [t.Account?.Name]),
+            (t, _) => [t.Account?.Name],
+            completions: data => Plain(data.Accounts)),
         new TextSearchField(["iban"], "IBAN der Gegenseite", "iban:DE89",
             (t, _) => [t.CounterpartyIban]),
         new TextSearchField(["i", "import"], "Name der Importdatei", "import:2026-10",
-            (t, _) => [t.ImportBatch?.FileName]),
+            (t, _) => [t.ImportBatch?.FileName],
+            completions: data => Plain(data.ImportFiles)),
         new TextSearchField(["artikel"], "Artikel aus dem verknüpften Kassenbon (Name oder Bontext)", "artikel:kaffee",
             (t, context) => context.ArticlesOf(t.Id)),
         new AmountSearchField(),
@@ -183,6 +223,9 @@ public static class SearchFields
 
     /// <summary>Kurzformen der Felder, die sich mit <c>ohne:</c> auf „leer“ prüfen lassen.</summary>
     internal static IEnumerable<string> EmptyableKeys => All.Where(f => f.CreateEmptyNode() is not null).Select(f => f.Keys[0]);
+
+    private static IEnumerable<SearchCompletionValue> Plain(IEnumerable<string> values) =>
+        values.Select(v => new SearchCompletionValue(v));
 
     internal static IEnumerable<string?> AllTexts(Transaction t, SearchContext context) =>
         All.OfType<TextSearchField>().SelectMany(f => f.Values(t, context));

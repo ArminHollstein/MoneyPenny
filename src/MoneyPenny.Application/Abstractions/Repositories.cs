@@ -121,6 +121,9 @@ public interface ITransactionRepository
     /// <summary>Empfänger, Verwendungszweck und Notizen aller Buchungen (Wortschatz für Korrekturvorschläge).</summary>
     Task<List<string>> GetAllTextsAsync(CancellationToken ct = default);
 
+    /// <summary>Alle Gegenseiten, die häufigsten zuerst (Vorschläge für <c>e:</c> in der Suche).</summary>
+    Task<List<string>> GetCounterpartiesByFrequencyAsync(CancellationToken ct = default);
+
     /// <summary>Buchungen anderer Konten im Zeitraum, die noch nicht Teil einer Umbuchung sind.</summary>
     Task<List<TransferCandidate>> GetUnlinkedTransferCandidatesAsync(int excludeAccountId, DateRange range, CancellationToken ct = default);
     void Add(Transaction transaction);

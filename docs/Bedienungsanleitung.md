@@ -214,6 +214,13 @@ vorkommen. Mit einer **Kennung** davor suchst du nur in einem Feld: `t:urlaub` f
 neben dem Suchfeld zeigt diese Übersicht in der App; ein Fehler im Suchtext (z. B. eine offene Klammer) steht mit der
 Stelle unter dem Suchfeld, die Liste behält so lange das letzte Ergebnis.
 
+Beim Tippen schlägt das Suchfeld passende Kennungen vor: Aus `ka` wird mit **Tab** oder **Enter** `kat:`. Nach dem
+Doppelpunkt folgen die Werte des Felds – Kategorien mit Farbe und Pfad, Tags, Konten, Importdateien, die häufigsten
+Empfänger, `ein`/`aus`/`umb`/`wp`, `ja`/`nein` und beim Datum heute, dieser Monat, Vormonat, dieses und letztes Jahr.
+Sie werden auf das Getippte gefiltert; Werte mit Leerzeichen setzt die Suche in Anführungszeichen (`k:"Essen gehen"`).
+**↑**/**↓** wählen, **Esc** schließt die Liste, **Strg+Leertaste** zeigt alle Kennungen. Bei einem freien Suchwort wie
+`rewe` erscheint keine Liste.
+
 | Kennung | Durchsucht |
 |---|---|
 | `t:` / `tag:` | Tags |
@@ -704,7 +711,7 @@ Umbuchungen zählen nie als Einnahme oder Ausgabe. Die Auswertungen sind in Reit
 | Reiter | Inhalt |
 |---|---|
 | Einnahmen & Ausgaben | Summen, Überschuss, Sparquote und Anlagequote (siehe unten), Fixkosten-Anteil, Ø Ausgaben pro Monat, Diagramme pro Monat, größte Empfänger und Einnahmequellen. Die Kachel **Fixkosten**, die Zeile „variabel“ und die Säulen im Diagramm „Fixkosten und variable Kosten“ sind klickbar |
-| Kategorien | Verteilung auf Kategorien mit Vergleich zum Vorjahreszeitraum; ein Klick auf eine Kategorie mit Pfeil zeigt ihre Unterkategorien, sonst ihre Buchungen. Das Listen-Symbol zeigt immer die Buchungen. Beim Wechsel von Zeitraum oder Konten bleibt die gewählte Unterkategorie offen |
+| Kategorien | Verteilung auf Kategorien mit Vergleich zum Vorjahreszeitraum; ein Klick auf eine Kategorie (in der Liste oder im Ring) wählt sie aus: Mit Pfeil zeigt der Ring ihre Unterkategorien, ohne bleibt er auf der Ebene und hebt sie hervor, **Kategorien im Verlauf** zeigt dann nur sie. Ein erneuter Klick hebt die Auswahl auf. Zu den Buchungen führt das Listen-Symbol. Beim Wechsel von Zeitraum oder Konten bleibt die gewählte Unterkategorie offen. Darunter zeigt **Kategorien im Verlauf** die Beträge je Zeitabschnitt als gestapelte Säulen (siehe unten) |
 | Vermögen | Vermögensentwicklung im Zeitraum, Aufteilung am Ende des Zeitraums und eine Sparziel-Prognose |
 | Depots | Depotwert und Einstand, Kursentwicklung (mit zeitgewichteter Rendite), woraus sich der Depotwert zusammensetzt (siehe [Depotwert als Diagramm](#depotwert-als-diagramm)), Dividenden je Jahr und eine Prognose für die nächsten 12 Monate |
 | Budgets | Monatsrahmen je Ausgabenkategorie, wie viel davon ausgegeben ist, und ob das Tempo passt (Ampel) |
@@ -732,6 +739,15 @@ Gut zu wissen:
   z. B. „▲ 12 %“ (bei Ausgaben ist weniger gut, bei Einnahmen mehr). „neu“ steht bei Kategorien ohne Vorjahresbetrag; der
   Tooltip nennt Vorjahresbetrag und Differenz. Reichen die Buchungen nicht bis zum Beginn des Vorjahreszeitraums zurück,
   gibt es keinen Vergleich – er wäre verzerrt.
+- **Kategorien im Verlauf:** Die Karte unter Ring und Liste zeigt je Zeitabschnitt eine Säule, darin je Kategorie ein
+  Segment. Rechts wählst du die Einteilung (Tag bis Jahr, wie bei Einnahmen & Ausgaben) und eine Kategorie: **Alle
+  Kategorien** zeigt die Hauptkategorien, eine Kategorie mit Unterkategorien zeigt diese, eine einzelne Kategorie nur ihren
+  eigenen Verlauf. Die Wahl stellt auch das Ringdiagramm auf diese Ebene, umgekehrt folgt die Auswahl einem Klick in Ring
+  oder Liste und den Brotkrumen. Die acht größten Kategorien des Zeitraums bekommen ein eigenes Segment, der Rest steht grau unter
+  **Weitere** – der Tooltip nennt, welche Kategorien darin stecken. Der Tooltip zeigt außerdem die Summe des Abschnitts; sie
+  entspricht dem Ring für genau diesen Abschnitt. Ein Klick auf ein Segment wählt diese Kategorie aus (ein erneuter
+  Klick hebt die Auswahl auf), ein Klick auf einen Eintrag der Legende blendet die Kategorie aus und wieder ein. Mehr erstattet als
+  ausgegeben erscheint unter der Nulllinie. Zukünftige Monate des Zeitraums bleiben weg.
 - **Budgets** legst du über **Neues Budget** an: Kategorie, Betrag pro Monat, gilt ab Monat (und optional bis).
   Unterkategorien zählen mit. Für eine Erhöhung ab einem bestimmten Monat legst du ein neues Budget an – es ersetzt
   das ältere ab dann.

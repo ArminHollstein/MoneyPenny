@@ -57,7 +57,7 @@
                 </Border.Effect>
                 <DockPanel>
                     <ui:TextBox x:Name="Filter" Margin="0,0,0,6" ClearButtonEnabled="True" DockPanel.Dock="Top" PlaceholderText="Kategorie suchen …"
-                                ToolTip="Tippen filtert die Liste. Mit ↑/↓ wählst du einen Eintrag, Enter übernimmt ihn, Esc schließt die Auswahl. „Wohnen/Wasser“ schlägt beim Anlegen „Wasser“ als Unterkategorie von „Wohnen“ vor.">
+                                ToolTip="Tippen filtert die Liste. Mit ↑/↓ wählst du einen Eintrag, Enter übernimmt ihn, Esc schließt die Auswahl.&#x0a;Neue Kategorie per Tastatur: Tab springt zum Anlegen-Button, Enter öffnet den Dialog. „Wohnen/Wasser“ schlägt „Wasser“ als Unterkategorie von „Wohnen“ vor; bei leerem Suchfeld wird der mit ↑/↓ markierte Eintrag die Elternkategorie.">
                         <ui:TextBox.Icon>
                             <ui:SymbolIcon Symbol="Search24" />
                         </ui:TextBox.Icon>

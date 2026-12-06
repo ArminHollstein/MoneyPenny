@@ -147,6 +147,30 @@ public class ReportIntegrationTests
     }
 
     [Fact]
+    public async Task CategoryTrend_SumsPerMonthAndCategory_WithoutTransfers_AndRespectsAccountScope()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var giro = await SeedAsync(db);
+        var service = new CashflowReportService(db.Factory);
+        var (from, to) = (new DateOnly(2026, 8, 1), new DateOnly(2026, 10, 31));
+
+        var trend = await service.GetCategoryTrendAsync(from, to, TimeGranularity.Month, CategoryDirection.Expense, null);
+        var wohnen = trend.Segments.Single(s => s.Name == "Wohnen");
+        var onlyGiro = await service.GetCategoryTrendAsync(from, to, TimeGranularity.Month, CategoryDirection.Expense, null, new HashSet<int> { giro });
+        var otherAccounts = await service.GetCategoryTrendAsync(from, to, TimeGranularity.Month, CategoryDirection.Expense, null, new HashSet<int>());
+        var children = await service.GetCategoryTrendAsync(from, to, TimeGranularity.Quarter, CategoryDirection.Expense, wohnen.CategoryId);
+
+        Assert.Equal(3, trend.Periods.Count);
+        Assert.Equal([900m, 900m, 900m], wohnen.Amounts);
+        Assert.Equal([1200m, 1200m, 1200m], Enumerable.Range(0, 3).Select(trend.TotalOf)); // Umbuchung zählt nicht
+        Assert.Equal(trend.Segments.Count, onlyGiro.Segments.Count);
+        Assert.True(otherAccounts.IsEmpty);
+        var miete = Assert.Single(children.Segments);
+        Assert.Equal("Miete", miete.Name);
+        Assert.Equal([1800m, 900m], miete.Amounts); // Quartal 3 ab August angeschnitten, Quartal 4 nur Oktober
+    }
+
+    [Fact]
     public async Task AverageSavings_UsesCompletedMonthsOnly_StartingAtFirstBooking()
     {
         await using var db = await TestDatabase.CreateAsync();

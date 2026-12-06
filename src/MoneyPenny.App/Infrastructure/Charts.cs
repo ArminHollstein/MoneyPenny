@@ -190,10 +190,29 @@ public sealed class SliceHighlighter<TRow> where TRow : class
         return _slices.Values.Select(s => (ISeries)s.Slice).ToArray();
     }
 
-    /// <summary><c>null</c> oder ein Eintrag ohne Segment zeigt wieder alle Segmente normal.</summary>
+    private TRow? _hovered;
+    private TRow? _selected;
+
+    /// <summary>Eintrag unter der Maus; <c>null</c> zeigt wieder den ausgewählten bzw. alle Segmente normal.</summary>
     public void Highlight(TRow? row)
     {
-        var active = row is not null && _slices.ContainsKey(row) ? row : null;
+        _hovered = row;
+        Apply();
+    }
+
+    /// <summary>Dauerhaft hervorgehobener Eintrag, solange die Maus nicht über einem anderen steht.</summary>
+    public void Select(TRow? row)
+    {
+        _selected = row;
+        Apply();
+    }
+
+    /// <summary>Ein Eintrag ohne Segment zählt wie keiner.</summary>
+    private void Apply()
+    {
+        var active = _hovered is not null && _slices.ContainsKey(_hovered) ? _hovered
+            : _selected is not null && _slices.ContainsKey(_selected) ? _selected
+            : null;
         foreach (var (key, (slice, color)) in _slices)
         {
             var isActive = key.Equals(active);

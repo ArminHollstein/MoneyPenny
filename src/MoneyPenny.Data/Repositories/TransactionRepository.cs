@@ -211,6 +211,13 @@ internal sealed class TransactionRepository(MoneyPennyDbContext db) : ITransacti
         return rows.SelectMany(r => new[] { r.Counterparty, r.Purpose, r.Notes ?? "" }).Where(s => s.Length > 0).ToList();
     }
 
+    public Task<List<string>> GetCounterpartiesByFrequencyAsync(CancellationToken ct = default) =>
+        db.Transactions.Where(t => t.Counterparty != "")
+            .GroupBy(t => t.Counterparty)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+            .Select(g => g.Key)
+            .ToListAsync(ct);
+
     public Task<List<TransferCandidate>> GetUnlinkedTransferCandidatesAsync(int excludeAccountId, DateRange range, CancellationToken ct = default) =>
         db.Transactions
             .Where(t => t.AccountId != excludeAccountId && t.Kind != TransactionKind.SecurityTrade && !t.IsPending)

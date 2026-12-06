@@ -116,6 +116,8 @@
                                 <TextBlock FontWeight="SemiBold" Text="Suche in allen Feldern oder gezielt in einem" />
                                 <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
                                            Text="Ein Wort ohne Kennung sucht in allen Feldern und in Beträgen. Mit Kennung nur im genannten Feld, z. B. t:urlaub. Groß-/Kleinschreibung ist egal." />
+                                <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Text="Beim Tippen schlägt das Suchfeld passende Kennungen vor und nach dem Doppelpunkt die Werte, z. B. Kategorien oder Tags: ↑/↓ wählen, Tab oder Enter übernimmt, Esc schließt. Strg+Leertaste zeigt alle Kennungen." />
                                 <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding SearchHelp}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -161,7 +163,8 @@
                     </ui:Button>
                 </StackPanel>
                 <StackPanel>
-                    <ui:TextBox controls:InitialFocus.IsInitial="True" ClearButtonEnabled="True" PlaceholderText="Suchen: Empfänger, Zweck, Betrag, Tag … (t:urlaub, rewe | edeka, b:&gt;100)"
+                    <ui:TextBox controls:InitialFocus.IsInitial="True" controls:SearchAutoComplete.Data="{Binding SearchSuggestions}" controls:SearchAutoComplete.IsEnabled="True"
+                                ClearButtonEnabled="True" PlaceholderText="Suchen: Empfänger, Zweck, Betrag, Tag … (t:urlaub, rewe | edeka, b:&gt;100)"
                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                 ToolTip="Suche in allen Feldern; Syntax unter dem Info-Symbol, z. B. „t:urlaub -k:lebensmittel“ oder „b:&gt;100“">
                         <ui:TextBox.Icon>

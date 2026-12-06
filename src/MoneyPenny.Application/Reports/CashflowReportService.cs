@@ -178,6 +178,17 @@ public sealed class CashflowReportService(IUnitOfWorkFactory uowFactory)
         }
         return new CategoryBreakdownReport(shares, path);
     }
+
+    /// <summary>Einnahmen oder Ausgaben je Kategorie der Ebene <paramref name="parentId"/> und Abschnitt – für die gestapelten Säulen.</summary>
+    /// <param name="accountIds">Nur diese Konten; <c>null</c> = alle.</param>
+    public async Task<CategoryTrend> GetCategoryTrendAsync(DateOnly from, DateOnly to, TimeGranularity granularity, CategoryDirection direction,
+        int? parentId, IReadOnlySet<int>? accountIds = null, CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        var classifier = await uow.LoadClassifierAsync(ct);
+        var entries = await uow.GetReportEntriesAsync(new DateRange(from, to), accountIds, ct);
+        return CategoryTrend.Of(entries, classifier, direction, parentId, from, to, granularity);
+    }
 }
 
 internal static class ReportQueries

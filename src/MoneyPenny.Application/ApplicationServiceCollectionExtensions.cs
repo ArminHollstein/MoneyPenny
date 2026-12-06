@@ -9,6 +9,7 @@ using MoneyPenny.Application.Investments.Documents;
 using MoneyPenny.Application.Reports;
 using MoneyPenny.Application.Rules;
 using MoneyPenny.Application.Transactions;
+using MoneyPenny.Application.Transactions.Search;
 
 namespace MoneyPenny.Application;
 
@@ -21,6 +22,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<AccountService>();
         services.AddSingleton<TransactionService>();
         services.AddSingleton<TransferDetectionService>();
+        services.AddSingleton<SearchCompletionService>();
         services.AddSingleton<CategoryService>();
         services.AddSingleton<CategorySuggestionService>();
         services.AddSingleton<RuleService>();

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Sicherheitslücke melden
+    url: https://github.com/ArminHollstein/MoneyPenny/security/advisories/new
+    about: Lücken bitte vertraulich melden, nicht als öffentliches Issue.
+  - name: Bedienungsanleitung
+    url: https://github.com/ArminHollstein/MoneyPenny/blob/main/docs/Bedienungsanleitung.md
+    about: Viele Fragen beantwortet die Anleitung (in der App auch mit F1).

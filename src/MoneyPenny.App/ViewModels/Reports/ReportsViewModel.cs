@@ -137,13 +137,14 @@ public sealed partial class ReportsViewModel(
 
     private sealed record FilterSnapshot(
         int Tab, PeriodSnapshot? Period, string? ScopeLabel, int? DepotId, bool ShowIncome, int? CategoryParentId,
-        AllocationView? Allocation);
+        AllocationView? Allocation, int? TrendCategoryId, TimeGranularity TrendGranularity);
 
     public object Capture()
     {
         var (showIncome, parentId) = Categories.CaptureLevel();
+        var (trendCategoryId, trendGranularity) = Categories.Trend.Capture();
         return new FilterSnapshot(SelectedTab, Period.Capture(), SelectedScope?.Label, SelectedDepot?.Value, showIncome, parentId,
-            Wealth.SelectedAllocationView?.Value);
+            Wealth.SelectedAllocationView?.Value, trendCategoryId, trendGranularity);
     }
 
     /// <summary>Für den Sprung von der Depotseite: Reiter Depots mit diesem Depot; die Auswahl setzt das Laden der Seite.</summary>
@@ -198,6 +199,7 @@ public sealed partial class ReportsViewModel(
             _pendingScopeLabel = state.ScopeLabel;
             _pendingDepot = (state.DepotId, true);
             Categories.RestoreLevel(state.ShowIncome, state.CategoryParentId);
+            Categories.Trend.Restore(state.ShowIncome, state.TrendCategoryId, state.TrendGranularity);
             if (state.Allocation is { } allocation)
             {
                 Wealth.SelectedAllocationView = Wealth.AllocationViews.FirstOrDefault(v => v.Value == allocation);
@@ -299,6 +301,9 @@ public sealed partial class ReportsViewModel(
         Cashflow.SingleAccountId = SelectedScope?.SingleAccountId;
         Categories.Period = period;
         Categories.Scope = SelectedScope;
+        Categories.Trend.Period = WithoutFutureMonths(period);
+        Categories.Trend.StartsAtFirstAmount = Period.SelectedOption.Shortcut is AllShortcut;
+        Categories.Trend.Scope = SelectedScope;
         Wealth.Period = UpToToday(period);
         Wealth.AccountIds = SelectedScope?.AccountIds;
         Budgets.Period = WithoutFutureMonths(period);
@@ -308,7 +313,8 @@ public sealed partial class ReportsViewModel(
         Tags.Scope = SelectedScope;
         MoneyFlow.Period = UpToToday(period);
         MoneyFlow.Scope = SelectedScope;
-        return Task.WhenAll(Cashflow.OnNavigatedToAsync(), Categories.OnNavigatedToAsync(), Wealth.OnNavigatedToAsync(), LoadDepotsAsync(period),
+        return Task.WhenAll(Cashflow.OnNavigatedToAsync(), Categories.OnNavigatedToAsync(), Categories.Trend.OnNavigatedToAsync(),
+            Wealth.OnNavigatedToAsync(), LoadDepotsAsync(period),
             Budgets.OnNavigatedToAsync(), Recurring.OnNavigatedToAsync(), Tags.OnNavigatedToAsync(), MoneyFlow.OnNavigatedToAsync(),
             RunAsync(() => LoadHintsAsync(period)));
     }

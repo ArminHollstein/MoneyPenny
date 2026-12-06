@@ -76,8 +76,12 @@ public static class CategoryBreakdown
         }
 
         var color = hierarchy.ColorOf(categoryId);
+        var hasChildren = hierarchy.ChildrenOf(categoryId).Any();
         return direct
-            ? new CategoryShare(categoryId, $"{category.Name} (direkt)", color, amount, CanDrillDown: false, IsDirect: true)
-            : new CategoryShare(categoryId, category.Name, color, amount, hierarchy.ChildrenOf(categoryId).Any());
+            ? new CategoryShare(categoryId, DirectName(category.Name, hasChildren), color, amount, CanDrillDown: false, IsDirect: true)
+            : new CategoryShare(categoryId, category.Name, color, amount, hasChildren);
     }
+
+    /// <summary>„(direkt)“ unterscheidet die Elternkategorie von ihren Kindern; ohne Kinder (gewählte Einzelkategorie) braucht es das nicht.</summary>
+    private static string DirectName(string name, bool hasChildren) => hasChildren ? $"{name} (direkt)" : name;
 }
