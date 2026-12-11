@@ -11,7 +11,7 @@ using MoneyPenny.Domain.Categories;
 
 namespace MoneyPenny.App.Controls;
 
-/// <summary>Eintrag der Klappliste: eingerückt mit Namen, beim Suchen mit vollem Pfad; <c>CanAddChild</c> zeigt das „+“ für Unterkategorien.</summary>
+/// <summary>Eintrag der Klappliste: eingerückt mit Namen, beim Suchen mit vollem Pfad (Elternkategorien klein darunter); <c>CanAddChild</c> zeigt das „+“ für Unterkategorien.</summary>
 public sealed record CategoryPickerItem(CategoryOption Option, string Text, Thickness Indent, bool CanAddChild);
 
 /// <summary>
@@ -256,13 +256,12 @@ public partial class CategoryPicker
 
     private void UpdateSelectedText()
     {
-        if (SelectedText is null)
+        if (SelectedLabel is null)
         {
             return;
         }
-        SelectedText.Text = SelectedItem?.Path ?? (string.IsNullOrEmpty(PlaceholderText) ? "Kategorie wählen" : PlaceholderText);
-        SelectedText.SetResourceReference(TextBlock.ForegroundProperty,
-            SelectedItem is null ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
+        SelectedLabel.Path = SelectedItem?.Path ?? (string.IsNullOrEmpty(PlaceholderText) ? "Kategorie wählen" : PlaceholderText);
+        SelectedLabel.IsPlaceholder = SelectedItem is null;
     }
 
     private static ListBoxItem? FindItem(DependencyObject? node)

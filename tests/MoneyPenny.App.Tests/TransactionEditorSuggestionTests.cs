@@ -8,6 +8,7 @@ using MoneyPenny.Application.Banking;
 using MoneyPenny.Application.Categories;
 using MoneyPenny.Application.Transactions;
 using MoneyPenny.Domain.Banking;
+using MoneyPenny.Domain.Categories;
 using MoneyPenny.Domain.Transactions;
 using MoneyPenny.Platform.Logging;
 
@@ -54,6 +55,28 @@ public sealed class TransactionEditorSuggestionTests : IAsyncLifetime
         var editor = _provider.GetRequiredService<TransactionEditorViewModel>();
         await editor.InitializeAsync(null, _accountId);
         return editor;
+    }
+
+    [Fact]
+    public async Task SplitBooking_CategoryCreatedElsewhereAfterOpening_IsShownAndKeptOnSave()
+    {
+        var transactions = _provider.GetRequiredService<TransactionService>();
+        var id = await transactions.SaveAsync(new TransactionDraft(null, _accountId, new DateOnly(2026, 11, 1), null, -30m, "Muster Markt 123", null,
+            "Kassenbon", null, null, [new SplitLine(-20m, _categoryId), new SplitLine(-10m, null)], [], ApplyRules: false));
+        var editor = _provider.GetRequiredService<TransactionEditorViewModel>();
+        await editor.InitializeAsync(id, _accountId);
+
+        // Wie im Bon-Dialog: neue Kategorie anlegen und die Buchung danach neu aufteilen.
+        var created = await _provider.GetRequiredService<CategoryService>().SaveAsync(
+            new CategoryDraft(null, "Neu im Bon", null, CategoryDirection.Expense, false, "#22C55E"));
+        await transactions.SaveAsync(new TransactionDraft(id, _accountId, new DateOnly(2026, 11, 1), null, -30m, "Muster Markt 123", null,
+            "Kassenbon", null, null, [new SplitLine(-20m, _categoryId), new SplitLine(-10m, created)], [], ApplyRules: false));
+        await editor.ReloadAfterReceiptChangeAsync(id);
+
+        Assert.Contains(editor.SplitLines, l => l.SelectedCategory?.Id == created && l.SelectedCategory.Name == "Neu im Bon");
+        await editor.SaveCommand.ExecuteAsync(null);
+        var saved = (await transactions.GetAsync(id))!.Transaction.Splits.Select(s => s.CategoryId);
+        Assert.Contains(created, saved.Cast<int?>());
     }
 
     [Fact]

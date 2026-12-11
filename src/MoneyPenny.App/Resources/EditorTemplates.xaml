@@ -236,7 +236,7 @@
                                         <ColumnDefinition Width="120" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <ui:TextBox PlaceholderText="0,00" Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                    <ui:TextBox ClearButtonEnabled="False" PlaceholderText="0,00" Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
                                                 ToolTip="Teilbetrag in € ohne Vorzeichen." />
                                     <controls:CategoryPicker Grid.Column="2" ItemsSource="{Binding DataContext.Categories, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                              SelectedItem="{Binding SelectedCategory}" />
@@ -491,7 +491,7 @@
                                             ToolTip="Betrag in € mit Vorzeichen, Ausgaben negativ. Bei „zwischen“ die untere Grenze, z. B. -100,00." />
                                 <TextBlock Grid.Column="1" Margin="6,0" VerticalAlignment="Center" Text="und"
                                            Visibility="{Binding IsBetween, Converter={StaticResource BoolToVisibility}}" />
-                                <ui:TextBox Grid.Column="2" Width="100" PlaceholderText="-50,00" Text="{Binding AmountToText, UpdateSourceTrigger=PropertyChanged}"
+                                <ui:TextBox Grid.Column="2" Width="100" ClearButtonEnabled="False" PlaceholderText="-50,00" Text="{Binding AmountToText, UpdateSourceTrigger=PropertyChanged}"
                                             ToolTip="Obere Grenze in € mit Vorzeichen, z. B. -50,00."
                                             TextAlignment="Right" Visibility="{Binding IsBetween, Converter={StaticResource BoolToVisibility}}" />
                             </Grid>
@@ -1586,13 +1586,13 @@
                                         <TextBlock Grid.Column="4" Margin="2,8,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    Text="{Binding InheritedCategoryText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding InheritedCategoryText}"
                                                    Visibility="{Binding IsDiscount, Converter={StaticResource BoolToVisibility}}" />
-                                        <ui:TextBox Grid.Column="6" VerticalAlignment="Top" PlaceholderText="–" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}"
+                                        <ui:TextBox Grid.Column="6" VerticalAlignment="Top" ClearButtonEnabled="False" PlaceholderText="–" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}"
                                                     TextAlignment="Right" ToolTip="Stückzahl oder Gewicht in kg, z. B. 3 oder 0,512. Mit Einzelpreis ergibt sich der Betrag."
                                                     Visibility="{Binding IsArticle, Converter={StaticResource BoolToVisibility}}" />
-                                        <ui:TextBox Grid.Column="8" VerticalAlignment="Top" PlaceholderText="–" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}"
+                                        <ui:TextBox Grid.Column="8" VerticalAlignment="Top" ClearButtonEnabled="False" PlaceholderText="–" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}"
                                                     TextAlignment="Right" ToolTip="Preis je Stück bzw. kg. Mit der Menge ergibt sich der Betrag; der Preisverlauf des Artikels nutzt diesen Preis."
                                                     Visibility="{Binding IsArticle, Converter={StaticResource BoolToVisibility}}" />
-                                        <ui:TextBox Grid.Column="10" VerticalAlignment="Top" PlaceholderText="0,00" Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}"
+                                        <ui:TextBox Grid.Column="10" VerticalAlignment="Top" ClearButtonEnabled="False" PlaceholderText="0,00" Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}"
                                                     TextAlignment="Right" ToolTip="Betrag der Zeile wie auf dem Bon. Rabatte und Pfandrückgabe negativ." />
                                         <ui:Button x:Name="DiscountToggle" Grid.Column="11" Margin="4,0,0,0" VerticalAlignment="Top" Appearance="Transparent"
                                                    Command="{Binding ToggleDiscountCommand}"

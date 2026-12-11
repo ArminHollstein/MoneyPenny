@@ -7,6 +7,7 @@ using MoneyPenny.App.Infrastructure;
 using MoneyPenny.Application.Abstractions;
 using MoneyPenny.Application.Categories;
 using MoneyPenny.Application.Receipts;
+using MoneyPenny.Domain.Categories;
 
 namespace MoneyPenny.App.ViewModels;
 
@@ -14,6 +15,10 @@ namespace MoneyPenny.App.ViewModels;
 public sealed record ArticleRow(ArticleOverview Article, string CategoryPath, string? CategoryColor)
 {
     public string Name => Article.Name;
+
+    public string CategoryName => CategoryHierarchy.SplitPath(CategoryPath).Name;
+
+    public string? CategoryParents => CategoryHierarchy.SplitPath(CategoryPath).Parents;
 
     /// <summary>Der Händlerschlüssel ist schon großgeschrieben und bereinigt („MUSTERLADEN“).</summary>
     public string MerchantText => Article.MerchantKey ?? "alle Händler";

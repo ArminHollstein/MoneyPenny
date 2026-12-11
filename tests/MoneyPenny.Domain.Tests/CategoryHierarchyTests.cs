@@ -94,6 +94,17 @@ public class CategoryHierarchyTests
         Assert.Equal(CategoryColors.Fallback, hierarchy.ColorOf(3));
     }
 
+    [Theory]
+    [InlineData("Lebensmittel", null, "Lebensmittel")]
+    [InlineData("Lebensmittel › Supermarkt", "Lebensmittel", "Supermarkt")]
+    [InlineData("Wohnen › Nebenkosten › Strom", "Wohnen › Nebenkosten", "Strom")]
+    [InlineData("Aufgeteilt (2)", null, "Aufgeteilt (2)")]
+    [InlineData("", null, "")]
+    public void SplitPath_SeparatesParentsFromName(string path, string? parents, string name)
+    {
+        Assert.Equal((parents, name), CategoryHierarchy.SplitPath(path));
+    }
+
     private static int Channel(string hex, int index) => Convert.ToInt32(hex.Substring(1 + index * 2, 2), 16);
 
     private static int Brightness(string hex) => Channel(hex, 0) + Channel(hex, 1) + Channel(hex, 2);

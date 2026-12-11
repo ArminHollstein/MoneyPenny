@@ -122,11 +122,7 @@ public sealed partial class TransactionEditorViewModel(
         {
             Accounts.Add(account);
         }
-        Categories.Add(LookupService.NoCategory);
-        foreach (var category in await lookup.GetCategoriesAsync())
-        {
-            Categories.Add(category);
-        }
+        await ReloadCategoriesAsync();
         foreach (var tag in await transactions.GetTagNamesAsync())
         {
             TagSuggestions.Add(tag);
@@ -137,6 +133,7 @@ public sealed partial class TransactionEditorViewModel(
 
         if (details is not null)
         {
+            await EnsureCategoriesKnownAsync(details.Transaction);
             LoadFrom(details.Transaction);
             Receipt = await receipts.GetForTransactionAsync(details.Transaction.Id);
             await LoadSuggestionAsync(details.Transaction.Id);
@@ -397,9 +394,17 @@ public sealed partial class TransactionEditorViewModel(
         {
             return;
         }
+        await ReloadAfterReceiptChangeAsync(id);
+    }
+
+    /// <summary>Bon und Aufteilung neu aus der Datenbank – der Bon-Dialog hat beides gerade geändert.</summary>
+    internal async Task ReloadAfterReceiptChangeAsync(int id)
+    {
         Receipt = await receipts.GetForTransactionAsync(id);
         if ((await transactions.GetAsync(id))?.Transaction is { } updated)
         {
+            // Im Bon-Dialog können neue Kategorien entstanden sein – ohne Neuladen stünden ihre Zeilen auf „Keine Kategorie“.
+            await ReloadCategoriesAsync();
             IsSplit = false;
             SplitLines.Clear();
             LoadSplits(updated);
@@ -418,7 +423,28 @@ public sealed partial class TransactionEditorViewModel(
         }
     }
 
-    private CategoryOption FindCategory(int? id) => Categories.FirstOrDefault(c => c.Id == id) ?? LookupService.NoCategory;
+    private async Task ReloadCategoriesAsync()
+    {
+        Categories.ReplaceWith([LookupService.NoCategory, .. await lookup.GetCategoriesAsync()]);
+    }
+
+    /// <summary>Kennt die Liste eine Kategorie der Buchung nicht (z. B. eben in einem anderen Dialog angelegt), wird sie neu geladen.</summary>
+    private async Task EnsureCategoriesKnownAsync(Transaction t)
+    {
+        if (t.Splits.Any(s => s.CategoryId is { } id && Categories.All(c => c.Id != id)))
+        {
+            await ReloadCategoriesAsync();
+        }
+    }
+
+    /// <summary>
+    /// Fehlt eine Kategorie auch nach dem Neuladen, bleibt ihre Id erhalten: Speichern darf die Zuordnung nicht still löschen.
+    /// </summary>
+    private CategoryOption FindCategory(int? id) => id is null
+        ? LookupService.NoCategory
+        : Categories.FirstOrDefault(c => c.Id == id) ?? new CategoryOption(id, UnknownCategoryName, UnknownCategoryName, 0, null, null);
+
+    internal const string UnknownCategoryName = "Unbekannte Kategorie";
 
     private void AddLine(string amount, CategoryOption? category, string? note = null)
     {

@@ -15,7 +15,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bg" MinHeight="34" Padding="11,5,8,5" Background="{DynamicResource ControlFillColorDefaultBrush}"
+                        <Border x:Name="Bg" MinHeight="36" Padding="10,2,8,0" Background="{DynamicResource ControlFillColorDefaultBrush}"
                                 BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1" CornerRadius="4">
                             <ContentPresenter VerticalAlignment="Center" />
                         </Border>
@@ -44,7 +44,7 @@
                 <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
                          Fill="{Binding SelectedItem.Color, ElementName=Root, Converter={StaticResource HexToBrush}}"
                          Visibility="{Binding SelectedItem.Id, ElementName=Root, Converter={StaticResource HasValueToVisibility}}" />
-                <TextBlock x:Name="SelectedText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <local:CategoryLabel x:Name="SelectedLabel" VerticalAlignment="Center" />
             </DockPanel>
         </ToggleButton>
 
@@ -136,7 +136,7 @@
                                     <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
                                              Fill="{Binding Option.Color, Converter={StaticResource HexToBrush}}"
                                              Visibility="{Binding Option.Id, Converter={StaticResource HasValueToVisibility}}" />
-                                    <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                    <local:CategoryLabel VerticalAlignment="Center" Path="{Binding Text}" />
                                 </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

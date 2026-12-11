@@ -534,6 +534,7 @@ Links wählst du eine Kategorie aus, rechts bearbeitest du sie:
 Kategorie an. Beim **Löschen** fragt MoneyPenny nach einer **Ersatzkategorie** für die betroffenen Buchungen.
 Systemkategorien lassen sich umbenennen, aber nicht löschen.
 
+Auswahlfelder und Listen zeigen bei einer Unterkategorie ihren Namen und klein darunter die übergeordneten Kategorien.
 Neue Kategorien kannst du auch direkt in jeder Kategorieauswahl anlegen – Farbe und Reihenfolge passt du später hier an.
 
 ## 8. Regeln

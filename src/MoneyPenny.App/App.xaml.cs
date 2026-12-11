@@ -43,6 +43,7 @@ public partial class App
         base.OnStartup(e);
         UseGermanCulture();
         Controls.OverflowToolTip.Register();
+        Controls.SelectAllOnFocus.Register();
 
         _host = BuildHost(StartupOptions.Parse(e.Args));
         var services = _host.Services;

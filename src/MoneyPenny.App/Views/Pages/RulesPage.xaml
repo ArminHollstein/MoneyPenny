@@ -101,12 +101,15 @@
                                     <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}" Text="{Binding ConditionsText}" TextWrapping="Wrap" />
                                     <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
                                         <ui:SymbolIcon Margin="0,0,6,0" FontSize="14" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="ArrowRight24" />
-                                        <Border Style="{StaticResource Chip}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                         Fill="{Binding CategoryColor, Converter={StaticResource HexToBrush}}" />
-                                                <TextBlock FontSize="12" Text="{Binding CategoryPath}" />
-                                            </StackPanel>
+                                        <!--  Feste Breite: Die Kontoangaben aller Regeln stehen untereinander  -->
+                                        <Border Width="220">
+                                            <Border HorizontalAlignment="Left" Style="{StaticResource Chip}">
+                                                <DockPanel>
+                                                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                             Fill="{Binding CategoryColor, Converter={StaticResource HexToBrush}}" />
+                                                    <controls:CategoryLabel VerticalAlignment="Center" NameFontSize="12" Path="{Binding CategoryPath}" />
+                                                </DockPanel>
+                                            </Border>
                                         </Border>
                                         <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding AccountText}" />
                                     </StackPanel>

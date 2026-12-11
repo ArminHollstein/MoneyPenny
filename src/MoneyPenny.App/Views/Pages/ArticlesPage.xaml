@@ -63,8 +63,10 @@
                                 <StackPanel>
                                     <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding CategoryPath, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding PurchasesText, Mode=OneWay}" />
+                                        <Run Text="{Binding CategoryName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding PurchasesText, Mode=OneWay}" />
                                     </TextBlock>
+                                    <TextBlock Style="{StaticResource CategoryParents}" Text="{Binding CategoryParents}"
+                                               Visibility="{Binding CategoryParents, Converter={StaticResource HasValueToVisibility}}" />
                                 </StackPanel>
                             </DockPanel>
                         </DataTemplate>
@@ -94,8 +96,10 @@
                             <StackPanel>
                                 <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding SelectedRow.Name}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Style="{StaticResource Caption}">
-                                    <Run Text="{Binding SelectedRow.CategoryPath, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SelectedRow.MerchantText, Mode=OneWay}" />
+                                    <Run Text="{Binding SelectedRow.CategoryName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SelectedRow.MerchantText, Mode=OneWay}" />
                                 </TextBlock>
+                                <TextBlock Style="{StaticResource CategoryParents}" Text="{Binding SelectedRow.CategoryParents}"
+                                           Visibility="{Binding SelectedRow.CategoryParents, Converter={StaticResource HasValueToVisibility}}" />
                                 <TextBlock Style="{StaticResource Caption}">
                                     <Run Text="{Binding SelectedRow.PurchasesText, Mode=OneWay}" /><Run Text=" · zusammen " /><Run Text="{Binding SelectedRow.SpentText, Mode=OneWay}" />
                                 </TextBlock>

@@ -24,6 +24,13 @@ public sealed class CategoryHierarchy
 
     public string PathOf(int id) => string.Join(PathSeparator, AncestorsAndSelf(id).Reverse().Select(c => c.Name));
 
+    /// <summary>Teilt einen Pfad in die übergeordneten Kategorien (<c>null</c> bei einer Hauptkategorie) und die Endkategorie.</summary>
+    public static (string? Parents, string Name) SplitPath(string path)
+    {
+        var end = path.LastIndexOf(PathSeparator, StringComparison.Ordinal);
+        return end < 0 ? (null, path) : (path[..end], path[(end + PathSeparator.Length)..]);
+    }
+
     public int DepthOf(int id) => AncestorsAndSelf(id).Count() - 1;
 
     public Category RootOf(int id) => AncestorsAndSelf(id).Last();

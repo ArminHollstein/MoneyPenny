@@ -48,6 +48,13 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
+    <!--  Übergeordnete Kategorien klein unter der Endkategorie (CategoryLabel)  -->
+    <Style x:Key="CategoryParents" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
     <Style x:Key="FormLabel" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Margin" Value="0,14,0,6" />
