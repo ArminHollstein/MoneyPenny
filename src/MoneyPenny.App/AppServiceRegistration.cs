@@ -93,6 +93,7 @@ internal static class AppServiceRegistration
         services.AddTransient<BankEditorViewModel>();
         services.AddTransient<CounterpartyLinkEditorViewModel>();
         services.AddTransient<CheckpointEditorViewModel>();
+        services.AddTransient<PensionStatementEditorViewModel>();
         services.AddTransient<TransactionEditorViewModel>();
         services.AddTransient<TransactionBulkEditorViewModel>();
         services.AddTransient<TransferEditorViewModel>();

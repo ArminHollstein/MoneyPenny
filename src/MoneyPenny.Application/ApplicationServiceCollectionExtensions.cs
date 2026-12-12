@@ -20,6 +20,7 @@ public static class ApplicationServiceCollectionExtensions
     {
         services.AddSingleton<BankService>();
         services.AddSingleton<AccountService>();
+        services.AddSingleton<PensionService>();
         services.AddSingleton<TransactionService>();
         services.AddSingleton<TransferDetectionService>();
         services.AddSingleton<SearchCompletionService>();

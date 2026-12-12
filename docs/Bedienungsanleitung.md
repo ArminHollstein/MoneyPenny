@@ -127,7 +127,7 @@ Die Startseite zeigt auf einen Blick:
 
 | Bereich | Inhalt |
 |---|---|
-| Nettovermögen | Vermögen abzüglich Verbindlichkeiten (z. B. Kredite). Der Tooltip schlüsselt das Vermögen nach Kontoart und Depots auf |
+| Nettovermögen | Vermögen abzüglich Verbindlichkeiten (z. B. Kredite). Der Tooltip schlüsselt das Vermögen nach Kontoart und Depots auf. Gibt es Verträge der Altersvorsorge, steht ihre Summe als **davon Altersvorsorge** daneben; ob sie mitzählen, stellst du in den Einstellungen ein |
 | Verfügbar | was von deinen **Girokonten** seit Monatsbeginn noch da ist: groß der heutige Saldo, darunter der Saldo zum Monatsende des Vormonats („Start“) und wie viel davon schon ausgegeben ist (auch als Balken). Gehalt, das Ende des Vormonats kam, steckt im Start – Anfang des Monats steht also nicht „0 € Einnahmen“ da. Der Tooltip zeigt die ganze Rechnung: Start + Einnahmen − Ausgaben − zurückgelegt (Umbuchungen auf Tagesgeld & Co.) − Wertpapiere = jetzt. Umbuchungen zwischen Girokonten zählen nicht. Darunter **noch fällig bis Monatsende**: erkannte regelmäßige Ausgaben der Girokonten (wie unter [Auswertungen › Abos & Verträge](#10-auswertungen)), deren Termin noch kommt oder in diesem Monat schon war, aber noch nicht gebucht ist – außerdem **Sparraten**: regelmäßige Umbuchungen von den Girokonten auf eigene Konten (z. B. monatlich aufs Tagesgeld) und Wertpapier-Sparpläne. Daneben steht, was danach **frei** bleibt. Umbuchungen zwischen zwei Girokonten gelten nicht als Sparrate. Gehalt und andere Einnahmen zählen dort bewusst nicht (das Gehalt am Monatsende ist für den Folgemonat), variable Ausgaben wie Lebensmittel auch nicht. Der Tooltip listet die Zahlungen, getrennt nach Ausgaben und Sparraten. Die letzte Zeile **voraussichtlich** zieht zusätzlich die üblichen variablen Ausgaben ab (Lebensmittel, Tanken … – alles ohne Fixkosten-Kategorie und ohne erkannte Abos): der Median der letzten 3 vollen Monate, umgelegt auf die restlichen Tage. Was du in diesem Monat schon ausgegeben hast, wird dabei nicht angerechnet – die Zahl ist bewusst vorsichtig. Fehlt einer der 3 Monate in den Daten, entfällt die Zeile. Ein **Klick** auf die Kachel öffnet Auswertungen › Abos & Verträge mit den letzten 3 Jahren (dem Zeitraum, aus dem die Kachel erkennt) – bei genau einem Girokonto nur für dieses; die Sparraten stehen dort in einem eigenen Abschnitt. Ohne Girokonto zeigt die Kachel die Einnahmen des Monats |
 | Ausgaben | Ausgaben aller Konten im laufenden Monat, auch schon gebuchte mit späterem Datum. Der Pfeil darunter vergleicht den Monat **bis heute** mit dem Vormonat bis zum selben Tag, z. B. „ggü. 1.–23. Okt.“ – so wird ein laufender Monat nicht mit einem vollen verglichen, und eine vorausdatierte Miete verfälscht den Vergleich nicht. Der Tooltip zeigt beide Zeiträume, die Veränderung und – falls abweichend – den ganzen Monat |
 | Sparquote | Sparquote und Bilanz des **letzten vollständigen Monats** – der laufende ist erst am Monatsende aussagekräftig. Der Tooltip rechnet vor: Einnahmen − Ausgaben = Bilanz, Sparquote = Bilanz ÷ Einnahmen |
@@ -150,11 +150,11 @@ Oben rechts kannst du direkt eine **Neue Buchung** oder eine **Umbuchung** erfas
 | Feld | Hinweis |
 |---|---|
 | Name | z. B. „Girokonto“ |
-| Kontotyp | Girokonto, Tagesgeld, Festgeld, Sparkonto, Kreditkarte, Bargeld, Online-Wallet, Kredit / Darlehen, Bausparvertrag, VL-Sparen |
-| Bank | aus der Liste der Banken (unter Einstellungen erweiterbar); bei Bargeld und Online-Wallet nicht nötig |
-| IBAN (optional) | Damit erkennt der Import automatisch, zu welchem Konto ein Auszug gehört |
+| Kontotyp | Girokonto, Tagesgeld, Festgeld, Sparkonto, Kreditkarte, Bargeld, Online-Wallet, Kredit / Darlehen, Bausparvertrag, VL-Sparen sowie für die [Altersvorsorge](#altersvorsorge) Direktversicherung, Riester-Vertrag und Kapitallebensversicherung |
+| Bank | aus der Liste der Banken (unter Einstellungen erweiterbar); bei Bargeld und Online-Wallet nicht nötig. Bei Altersvorsorge heißt das Feld **Anbieter** und ist freiwillig |
+| IBAN (optional) | Damit erkennt der Import automatisch, zu welchem Konto ein Auszug gehört. Bei Altersvorsorge steht hier stattdessen die **Vertragsnummer** |
 | Anfangssaldo / Anfangsdatum | Kontostand zu einem Stichtag – ab da rechnet MoneyPenny weiter. Buchungen davor gelten als im Anfangssaldo enthalten: Sie erscheinen in der Buchungsliste ausgegraut und zählen nicht zum Kontostand. Für ein neues Festgeld oder einen Sparbrief das Anfangsdatum auf den Tag der Einzahlung (Wertstellung) oder früher setzen |
-| Zinssatz, Fällig am | nur bei Konten mit Zinsen bzw. Laufzeit (Tagesgeld, Festgeld, Kredit …) |
+| Zinssatz, Fällig am | nur bei Konten mit Zinsen bzw. Laufzeit (Tagesgeld, Festgeld, Kredit …); bei Altersvorsorge **Rentenbeginn / Ablauf** |
 | Farbe, Notizen | frei wählbar |
 
 Kredite zählen als **Verbindlichkeiten** und mindern das Nettovermögen.
@@ -168,6 +168,7 @@ Auf jeder Kontokarte findest du:
 | Buchungen anzeigen | öffnet die Buchungsliste, gefiltert auf dieses Konto |
 | Neue Buchung auf diesem Konto | Buchung von Hand erfassen |
 | Saldo mit Kontoauszug abgleichen | Kontostand laut Auszug eintragen – MoneyPenny zeigt die Differenz zum berechneten Saldo |
+| Stand laut Standmitteilung erfassen | nur bei Altersvorsorge, statt des Abgleichs: Wert laut Mitteilung des Anbieters eintragen (siehe [Altersvorsorge](#altersvorsorge)) |
 | Bearbeiten | Kontodaten ändern |
 | Archivieren | Konto ausblenden (z. B. aufgelöst); mit **Archivierte anzeigen** wieder sichtbar |
 | Löschen | nur möglich, solange das Konto keine Buchungen hat |
@@ -185,6 +186,28 @@ Stimmt der Kontostand nicht mit der Bank überein? Über **Saldo mit Kontoauszug
 Auszugs** und **Kontostand laut Auszug** ein. MoneyPenny zeigt die Differenz und merkt sich den Abgleich unter
 **Bisherige Abgleiche**. So siehst du, ab wann eine Buchung fehlt oder doppelt ist. Vormerkungen zählen dabei nicht mit –
 sie stehen noch auf keinem Kontoauszug.
+
+### Altersvorsorge
+
+![Der Dialog „Stand erfassen“ eines Riester-Vertrags](images/dialog-standmitteilung.png)
+
+**Direktversicherung**, **Riester-Vertrag** und **Kapitallebensversicherung** legst du als eigene Konten an. Ihr Wert
+kommt aus der jährlichen **Standmitteilung** des Anbieters. MoneyPenny rechnet keine spätere Rente hoch, es zeigt nur, was
+der Anbieter mitteilt.
+
+| Was | So geht's |
+|---|---|
+| Vertrag anlegen | **Neues Konto**, Kontotyp z. B. „Riester-Vertrag“. Als Anfangssaldo den Wert einer Standmitteilung, als Vertragsbeginn deren Stichtag (oder den echten Vertragsbeginn mit 0,00). **Vertragsnummer** und **Rentenbeginn / Ablauf** eintragen |
+| Stand erfassen | Auf der Kontokarte **Stand laut Standmitteilung erfassen**: Datum und Wert der Mitteilung. Bei der Kapitallebensversicherung den **Rückkaufswert** nehmen – das bekäme man bei Kündigung |
+| Wertentwicklung | Die Differenz zum bisherigen Stand (Zulagen, Erträge, Beiträge des Arbeitgebers, Kosten) bucht MoneyPenny als **Wertentwicklung**. Sie zählt zum Kontostand, aber nicht zu Einnahmen, Ausgaben, Kategorien oder Budgets. In der Suche findest du sie mit `art:wert` |
+| Bisherige Standmitteilungen | Der Dialog listet alle Mitteilungen mit ihrer Wertentwicklung. Löschst du eine oder trägst eine ältere nach, rechnet MoneyPenny alle Wertentwicklungen des Vertrags neu. Eine Wertentwicklung selbst lässt sich nicht bearbeiten |
+| Beiträge vom Girokonto | Steht die Vertragsnummer im Verwendungszweck einer Abbuchung, wird sie beim Import zur **Umbuchung** auf den Vertrag (Vorschau: „Gegenbuchung wird angelegt“). Bereits importierte Beiträge ordnet **Umbuchungen finden** zu. Beiträge zählen dann als angelegt (Anlagequote) statt als Ausgabe |
+| Zwischen zwei Mitteilungen | Wert = letzter mitgeteilter Stand plus seitdem gezahlte Beiträge. Erträge erscheinen erst mit der nächsten Mitteilung |
+| Im Vermögen | Die Übersicht zeigt die Summe als **davon Altersvorsorge** im Nettovermögen; unter [Darstellung](#darstellung) abschaltbar. In der Vermögensaufteilung bilden die Verträge die Gruppe „Altersvorsorge“ |
+
+Die Kontokarte zeigt Vertragsnummer und Rentenbeginn sowie das Datum der letzten Standmitteilung. Eine Direktversicherung
+zahlt der Arbeitgeber aus dem Brutto: Es gibt keine Beiträge auf deinem Konto, der Wert wächst nur über die
+Standmitteilungen.
 
 ## 5. Buchungen
 
@@ -233,7 +256,7 @@ Sie werden auf das Getippte gefiltert; Werte mit Leerzeichen setzt die Suche in 
 | `iban:` | IBAN der Gegenseite |
 | `b:` / `betrag:` | Betrag ohne Vorzeichen |
 | `kosten:` | `fix` (Fixkosten) oder `var` (variable Kosten) – dieselbe Regel wie in den Auswertungen |
-| `art:` | `ein`, `aus`, `umb`, `wp` – Einnahme, Ausgabe, Umbuchung, Wertpapierhandel (Vorzeichen des Betrags, wie beim Filter **Art**) |
+| `art:` | `ein`, `aus`, `umb`, `wp`, `wert` – Einnahme, Ausgabe, Umbuchung, Wertpapierhandel, Wertentwicklung eines Vorsorgevertrags (Vorzeichen des Betrags, wie beim Filter **Art**) |
 | `d:` / `datum:` | Buchungsdatum |
 | `w:` / `valuta:` | Wertstellung |
 | `angelegt:` | Tag, an dem die Buchung angelegt wurde |
@@ -320,11 +343,11 @@ in Windows eingebauten Texterkennung gelesen, nichts wird hochgeladen.
 
 | Bereich | Inhalt |
 |---|---|
-| Kopf | Händler, Kaufdatum, Summe; darunter, ob der Text aus dem PDF oder aus der Texterkennung stammt und mit welchem Format er gelesen wurde. Daneben **Format anlegen …** bzw. **Format anpassen …** (siehe [Kassenbon-Formate](#kassenbon-formate)) |
+| Kopf | Händler, Kaufdatum, Summe; als Kaufdatum gilt zuerst der TSE-Zeitstempel der Kasse, dann ein Datum mit Uhrzeit – Zeitspannen aus Werbetexten („vom … bis …“) nie; darunter, ob der Text aus dem PDF oder aus der Texterkennung stammt und mit welchem Format er gelesen wurde. Daneben **Format anlegen …** bzw. **Format anpassen …** (siehe [Kassenbon-Formate](#kassenbon-formate)) |
 | Bitte prüfen | Hinweise, z. B. wenn die Positionen nicht die Summe ergeben, ein Preis nicht lesbar war oder dieselbe Datei schon übernommen wurde |
 | Positionen | Text auf dem Bon, **Artikel**, **Kategorie**, **Menge**, **Einzelpreis** und Betrag; unsichere Zeilen sind gelb. Ein Hinweis sagt, woher die Kategorie kommt („Bekannter Artikel“, „Übliche Kategorie bei …“). Mit Menge und Einzelpreis rechnet der Dialog den Betrag aus (3 × 1,99 = 5,97); danach lässt er sich noch überschreiben. **Rabattzeilen** sind eingerückt, siehe unten |
 | Summenkontrolle | „Positionen … · Bon … ✓“ – grün, wenn alles aufgeht |
-| Übernehmen als | **Passende Buchung aufteilen** (gleicher Betrag, bis 5 Tage nach dem Kauf), **als Vormerkung anlegen** (der nächste Kontoauszug bucht sie) oder **nur ablegen** |
+| Übernehmen als | **Passende Buchung aufteilen** (gleicher Betrag, bis 5 Tage nach dem Kauf), **als Vormerkung anlegen** (der nächste Kontoauszug bucht sie) oder **nur ablegen**. Änderst du Kaufdatum oder Summe, sucht der Dialog neu. Wurde beim selben Händler bis 45 Tage vorher schon genau dieser Betrag gebucht, bietet er die Buchung mit an und warnt: vermutlich derselbe Einkauf, eine Vormerkung zählte ihn doppelt |
 
 Die Kategorie einer Position ist immer die ihres Artikels – wählst du sie, gilt sie auch für künftige Käufe. Ein bekannter
 Artikel bleibt verknüpft, solange du seinen Namen nicht änderst. Pfand ist eine eigene Position. Steht auf dem Bon
@@ -339,7 +362,8 @@ geirrt, schaltet das **Etikett-Symbol** einer Zeile zwischen Artikel und Rabatt 
 Rabatt noch im Preis der Position abgezogen.
 
 Im **Buchungsdialog** zeigt eine Karte den verknüpften Bon. **Bon anzeigen** öffnet ihn mit Bild zum Ändern – die Buchung
-wird dann neu aufgeteilt; **Bon lösen** hebt die Verknüpfung auf, die Aufteilung bleibt. Solange ein Bon verknüpft ist, sind
+wird dann neu aufgeteilt; **Bon lösen** hebt die Verknüpfung auf, die Aufteilung bleibt. Hängt der Bon an der falschen Buchung, wählst du im Bon unter
+**Übernehmen als** eine andere; war die bisherige eine Vormerkung für diesen Bon, wird sie gelöscht. Solange ein Bon verknüpft ist, sind
 Betrag und Aufteilung gesperrt. In der Suche findet `bon:ja` Buchungen mit Bon, `artikel:kaffee` solche mit diesem Artikel.
 
 Tipps für gute Erkennung:
@@ -877,6 +901,10 @@ ungelesene Meldungen. **Verlauf leeren** entfernt die Liste.
 
 **Farbschema:** hell, dunkel oder wie Windows.
 
+**Altersvorsorge im Nettovermögen:** Direktversicherung, Riester und Kapitallebensversicherung zählen auf der Übersicht im
+Nettovermögen mit (Standard). Ausgeschaltet zählen sie dort nicht mit, die Kachel nennt sie als „Altersvorsorge (nicht
+enthalten)“. Die Auswertungen zeigen sie immer als eigene Gruppe.
+
 ### Datensicherung
 
 | Aktion | Wirkung |
@@ -1006,7 +1034,7 @@ Verwendungszwecke, IBANs gekürzt, 30 Tage aufbewahrt. Bei Problemen hilft **Heu
 | Ein Händler wird nicht erkannt, oder Summe bzw. Rabatte stimmen bei seinen Bons nie. | Im Bon-Dialog **Format anlegen …** wählen, ein Erkennungswort vom Bon eintragen (z. B. die Webadresse aus der Fußzeile) und bei Bedarf die Wörter für Summe, Rabatt oder Nebenzeilen. Der Bon wird danach neu gelesen (siehe [Kassenbon-Formate](#kassenbon-formate)). |
 | Ein Rabatt steht als eigener Artikel da – oder eine Ware als Rabatt. | In der Zeile das **Etikett-Symbol** anklicken; es schaltet zwischen Artikel und Rabatt um. Ein Rabatt zählt zur Kategorie der Position darüber. |
 | Im Artikelnamen steht „1,99 € x 3“. | Bons aus älteren Versionen: in **Artikel** den Artikel umbenennen (dort, nicht im Bon-Dialog – ein neuer Name im Bon-Dialog legt einen neuen Artikel an), dann über das Bon-Symbol den Bon öffnen und Menge und Einzelpreis eintragen. |
-| Der Bon-Dialog findet keine passende Buchung. | Gesucht wird nach gleichem Betrag, bis 5 Tage nach dem Kaufdatum. Ist der Kontoauszug noch nicht importiert, **als Vormerkung anlegen** – der Import bucht sie dann. |
+| Der Bon-Dialog findet keine passende Buchung. | Gesucht wird nach gleichem Betrag, bis 5 Tage nach dem Kaufdatum (beim selben Händler auch bis 45 Tage davor). Stimmt das Kaufdatum? Ist der Kontoauszug noch nicht importiert, **als Vormerkung anlegen** – der Import bucht sie dann. |
 | Wie lege ich einen Sparbrief oder ein Festgeld an? | Als Konto vom Typ **Festgeld** mit Zinssatz, Fälligkeit und der IBAN aus dem Vertrag; Anfangssaldo 0 und Anfangsdatum am Tag der Einzahlung (Wertstellung) oder früher. Die Umbuchung vom Girokonto oder Extra-Konto erkennt der Import an der IBAN und legt die Gegenbuchung an (siehe [Umbuchungen](#umbuchungen)). Zinsen bucht MoneyPenny nicht automatisch – sie als Buchung mit der Kategorie „Zinsen“ erfassen. |
 | Der Kontostand weicht vom Online-Banking ab. | Gibt es [Vormerkungen](#vormerkungen), enthält der Kontostand sie schon, die Bank noch nicht – die Differenz steht als „davon vorgemerkt“ darunter. Mit dem Import der Bankbuchung verschwindet sie. |
 | Eine Vormerkung wurde beim Import nicht gebucht. | Betrag oder Datum lagen außerhalb der Toleranz, oder der Empfänger heißt bei der Bank ganz anders – dann fehlt in der Vorschau der Haken „Bucht Vormerkung“. Die Vormerkung von Hand löschen oder **Vorgemerkt** ausschalten. |
@@ -1084,13 +1112,13 @@ Zum Entfernen: `claude mcp remove moneypenny`.
 
 | Werkzeug | Was es liefert | Beispielfrage |
 |---|---|---|
-| `list_accounts` | Konten mit Saldo inkl. Vormerkungen, Summe der Vormerkungen und gebuchtem Saldo wie auf dem Kontoauszug, Bank, Typ, „importiert bis“ und letztem Abgleich (keine IBAN) | „Welche Konten habe ich und wie hoch sind die Salden?“ |
+| `list_accounts` | Konten mit Saldo inkl. Vormerkungen, Summe der Vormerkungen und gebuchtem Saldo wie auf dem Kontoauszug, Bank, Typ, „importiert bis“ und letztem Abgleich (keine IBAN); Verträge der Altersvorsorge gekennzeichnet, mit letzter Standmitteilung und Rentenbeginn (keine Vertragsnummer) | „Welche Konten habe ich und wie hoch sind die Salden?“ |
 | `list_categories` | Kategoriebaum mit Pfad, Art, Fixkosten | „Welche Kategorien gibt es?“ |
 | `search_transactions` | Einzelne Buchungen (maskiert, mit Kennzeichen für Vormerkungen; auch nur Vormerkungen oder nur gebuchte), neueste zuerst, mit Summen über alle Treffer | „Zeig meine Buchungen der letzten 30 Tage.“ |
 | `recurring_payments` | Erkannte Abos, Verträge, Daueraufträge und Gehälter mit Rhythmus und Monatsbetrag | „Welche Abos habe ich?“ |
 | `cashflow_report` | Einnahmen und Ausgaben je Monat und Kategorie, Fixkosten, Vorjahr, größte Empfänger und Zahler | „Wofür habe ich dieses Jahr am meisten ausgegeben?“ |
 | `budget_status` | Budgets des Monats: geplant, ausgegeben, Rest, Auslastung | „Wie stehe ich bei meinen Budgets?“ |
-| `wealth_report` | Nettovermögen, Stände je Konto und Depot, Verlauf, Anlageklassen | „Wie hat sich mein Vermögen im letzten Jahr entwickelt?“ |
+| `wealth_report` | Nettovermögen, Stände je Konto und Depot, Verlauf, Anlageklassen, Summe der Altersvorsorge (zählt hier immer mit) | „Wie hat sich mein Vermögen im letzten Jahr entwickelt?“ |
 | `depot_positions` | Depots mit Positionen, Gewinn, Dividenden, Rendite (auch Edelmetalle) | „Was liegt in meinem Depot und wie viel Gewinn habe ich?“ |
 | `article_spending` | Ausgaben je Artikel aus Kassenbons: Käufe, Summe (Rabatte abgezogen), erster, letzter und durchschnittlicher regulärer Preis, bei wenigen Treffern mit Preisverlauf; Händler maskiert wie Gegenseiten | „Wie hat sich der Kaffeepreis entwickelt?“ |
 | `evaluate_category_suggestions` | Rückblick-Test der Kategorie-Vorschläge aus dem Verlauf: je Stufe und Schwelle vorgeschlagen, richtig, falsch, offen, davon über Zwischenhändler, Trefferquote – nur Zahlen, keine Namen | „Wie verlässlich wären Kategorie-Vorschläge aus meinem Verlauf?“ |
@@ -1108,7 +1136,7 @@ trotzdem für **alle** Treffer.
 | Gegenseite, die eine **Firma** ist | Name bleibt sichtbar. Als Firma gilt ein Name mit Rechtsform oder Firmenwort (GmbH, AG, e.V., Stadtwerke, Sparkasse, Versicherung …) oder eine Buchung mit Buchungstext *Lastschrift* oder *Kartenzahlung* |
 | Gegenseite, die **keine erkennbare Firma** ist | Pseudonym wie „Gegenseite #7“, in der ganzen Sitzung gleichbleibend. Im Zweifel gilt eine Gegenseite als Person |
 | IBAN der Gegenseite | gekürzt, z. B. `DE89 **** **** **** **30 00` |
-| Verwendungszweck | IBANs gekürzt, E-Mail-Adressen und Telefonnummern ersetzt, der Name einer pseudonymisierten Gegenseite ersetzt, Zahlenfolgen ab fünf Stellen durch `*` (z. B. Kundennummern) |
+| Verwendungszweck | IBANs gekürzt, E-Mail-Adressen und Telefonnummern ersetzt, der Name einer pseudonymisierten Gegenseite ersetzt, Vertragsnummern deiner Vorsorgeverträge durch `[Vertrag]` (in jeder Schreibweise), Zahlenfolgen ab fünf Stellen durch `*` (z. B. Kundennummern) |
 | Notizen zu Buchungen | werden **nie** übertragen |
 | Kassenbons | Artikelnamen und Preise; Händler wie Gegenseiten (Firma mit Namen, sonst Pseudonym), lange Zahlenfolgen in Artikelnamen durch `*`. Bilder der Bons werden **nie** übertragen |
 | Passwort | wird nirgends übertragen, gespeichert oder protokolliert |

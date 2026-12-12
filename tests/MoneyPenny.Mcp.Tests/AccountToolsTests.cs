@@ -15,6 +15,7 @@ public sealed class AccountToolsTests : IAsyncLifetime
 {
     private const string FakeIban = "DE89370400440532013000";
     private const string PrivateNote = "Notiz mit Privatem";
+    private const string ContractNumber = "RV-1234567";
 
     private readonly string _folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"moneypenny-mcp-tools-{Guid.NewGuid():N}")).FullName;
     private readonly List<ServiceProvider> _providers = [];
@@ -32,6 +33,8 @@ public sealed class AccountToolsTests : IAsyncLifetime
 
         await accounts.SaveAsync(new AccountDraft(null, "Girokonto", bankId, AccountType.Checking, FakeIban, "EUR", 1000m, start, null, null, null, PrivateNote));
         await accounts.SaveAsync(new AccountDraft(null, "Tagesgeld", bankId, AccountType.Savings, null, "EUR", 5000m, start, 3.5m, null, null, null));
+        await accounts.SaveAsync(new AccountDraft(null, "Riester", null, AccountType.Riester, null, "EUR", 8000m, start, null,
+            new DateOnly(2055, 3, 1), null, null, ContractNumber));
         var archivedId = await accounts.SaveAsync(new AccountDraft(null, "Altes Konto", bankId, AccountType.Checking, null, "EUR", 10m, start, null, null, null, null));
         await accounts.SetArchivedAsync(archivedId, true);
     }
@@ -71,7 +74,7 @@ public sealed class AccountToolsTests : IAsyncLifetime
     {
         var result = await CreateTools().ListAccounts();
 
-        Assert.Equal(["Girokonto", "Tagesgeld"], result.Select(a => a.Name).Order());
+        Assert.Equal(["Girokonto", "Riester", "Tagesgeld"], result.Select(a => a.Name).Order());
         var giro = result.Single(a => a.Name == "Girokonto");
         Assert.Equal(1000m, giro.Balance);
         Assert.Equal("Checking", giro.Type);
@@ -105,6 +108,21 @@ public sealed class AccountToolsTests : IAsyncLifetime
         Assert.DoesNotContain("DE89", json);
         Assert.DoesNotContain(PrivateNote, json);
         Assert.DoesNotContain("iban", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("1234567", json);
+        Assert.DoesNotContain("contract", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ListAccounts_MarksPensionContracts_WithPensionStart()
+    {
+        var result = await CreateTools().ListAccounts();
+
+        var riester = result.Single(a => a.Name == "Riester");
+        Assert.True(riester.IsPension);
+        Assert.Equal("Riester", riester.Type);
+        Assert.Equal(new DateOnly(2055, 3, 1), riester.MaturityDate);
+        Assert.Null(riester.Bank);
+        Assert.False(result.Single(a => a.Name == "Tagesgeld").IsPension);
     }
 
     [Fact]

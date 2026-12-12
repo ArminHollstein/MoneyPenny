@@ -43,6 +43,33 @@ public class DashboardToolTipsTests
         ], Rows(rows));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NetWorth_ShowsPensionAsPartOrExcludesIt(bool includePension)
+    {
+        var accounts = new[] { Account(1, AccountType.Checking, 1200m), Account(2, AccountType.Riester, 9650m) };
+
+        var rows = DashboardToolTips.NetWorth(accounts, [], includePension);
+
+        Assert.Equal(includePension
+            ?
+            [
+                (BreakdownRowKind.Header, "Vermögen", null),
+                (BreakdownRowKind.Item, "Girokonten (1)", M(1200m)),
+                (BreakdownRowKind.Item, "Riester-Verträge (1)", M(9650m)),
+                (BreakdownRowKind.Total, "= Nettovermögen", M(10850m)),
+                (BreakdownRowKind.Item, "davon Altersvorsorge", M(9650m)),
+            ]
+            :
+            [
+                (BreakdownRowKind.Header, "Vermögen", null),
+                (BreakdownRowKind.Item, "Girokonten (1)", M(1200m)),
+                (BreakdownRowKind.Total, "= Nettovermögen", M(1200m)),
+                (BreakdownRowKind.Item, "Altersvorsorge, nicht enthalten", M(9650m)),
+            ], Rows(rows));
+    }
+
     [Fact]
     public void NetWorth_WithoutLoansAndDepots_GoesStraightToNetWorth()
     {

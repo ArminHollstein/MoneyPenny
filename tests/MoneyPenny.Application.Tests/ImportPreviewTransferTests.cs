@@ -25,7 +25,7 @@ public class ImportPreviewTransferTests
     {
         var context = new ImportContext(Accounts[0], [], rules ?? [], candidates, Accounts.ToDictionary(a => a.Id, a => a.Name))
         {
-            IbanDetector = new OwnAccountIbanDetector(Accounts),
+            TargetDetector = new TransferTargetDetector(Accounts),
         };
         return ImportPreviewBuilder.Build("a.csv", null, new ParsedStatement("UTF-8", new Dictionary<string, string>(), [], rows, null),
             context, null).Rows;

@@ -125,9 +125,9 @@ internal sealed class CostKindSearchField() : SearchField(["kosten"], "Fixkosten
         [new("fix", "Fixkosten"), new("var", "Variable Kosten")];
 }
 
-/// <summary>Art der Buchung: Einnahme, Ausgabe, Umbuchung oder Wertpapierhandel (<c>art:ein</c>).</summary>
-internal sealed class TypeSearchField() : SearchField(["art"], "Einnahme, Ausgabe, Umbuchung oder Wertpapierhandel",
-    "art:ein, art:aus, art:umb, art:wp")
+/// <summary>Art der Buchung: Einnahme, Ausgabe, Umbuchung, Wertpapierhandel oder Wertentwicklung (<c>art:ein</c>).</summary>
+internal sealed class TypeSearchField() : SearchField(["art"], "Einnahme, Ausgabe, Umbuchung, Wertpapierhandel oder Wertentwicklung",
+    "art:ein, art:aus, art:umb, art:wp, art:wert")
 {
     internal override ISearchNode CreateNode(SearchTerm term) => term.Value.ToLowerInvariant() switch
     {
@@ -135,11 +135,12 @@ internal sealed class TypeSearchField() : SearchField(["art"], "Einnahme, Ausgab
         "aus" or "ausgabe" or "ausgaben" => new TypeNode(TransactionType.Expense),
         "umb" or "umbuchung" or "umbuchungen" => new TypeNode(TransactionType.Transfer),
         "wp" or "wertpapier" or "wertpapiere" => new TypeNode(TransactionType.SecurityTrade),
-        _ => throw new SearchQueryException($"„art:“ erwartet ein, aus, umb oder wp, nicht „{term.Value}“.", term.Position),
+        "wert" or "wertentwicklung" => new TypeNode(TransactionType.Valuation),
+        _ => throw new SearchQueryException($"„art:“ erwartet ein, aus, umb, wp oder wert, nicht „{term.Value}“.", term.Position),
     };
 
     internal override IEnumerable<SearchCompletionValue> CompletionValues(ISearchCompletionData data) =>
-        [new("ein", "Einnahme"), new("aus", "Ausgabe"), new("umb", "Umbuchung"), new("wp", "Wertpapierhandel")];
+        [new("ein", "Einnahme"), new("aus", "Ausgabe"), new("umb", "Umbuchung"), new("wp", "Wertpapierhandel"), new("wert", "Wertentwicklung")];
 }
 
 /// <summary>Merkmal, das zutrifft (<c>aufgeteilt:ja</c>) oder nicht (<c>aufgeteilt:nein</c>).</summary>

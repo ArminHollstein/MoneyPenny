@@ -74,6 +74,30 @@ public sealed class TransactionToolsTests : IAsyncLifetime
         decimal? minAmount = null, bool onlyUncategorized = false) =>
         tools.SearchTransactions(from, to, account, category, type, minAmount, null, text, onlyUncategorized, limit);
 
+    /// <summary>Wie im Server: Die Vertragsnummer kommt beim Aufruf aus der Datenbank, nicht aus dem Test.</summary>
+    [Fact]
+    public async Task PensionContribution_HidesTheContractNumber_AndValuationIsFoundByType()
+    {
+        var factory = _database.Writer.GetRequiredService<IUnitOfWorkFactory>();
+        var riester = await new AccountService(factory).SaveAsync(new AccountDraft(null, "Riester", null, AccountType.Riester, null,
+            "EUR", 8000m, new DateOnly(2025, 1, 1), null, null, null, null, "RV-2019-4471"));
+        await new TransactionService(factory).SaveTransferAsync(
+            new TransferDraft(null, _giroId, riester, new DateOnly(2026, 11, 1), 100m, "Riester-Beitrag Vertrag RV-2019-4471"));
+        await new PensionService(factory).RecordStatementAsync(riester, new DateOnly(2026, 11, 2), 8300m);
+
+        var (access, services, contracts) = _database.CreateMaskedAccess();
+        var tools = new TransactionTools(access, services.GetRequiredService<TransactionService>(),
+            services.GetRequiredService<AccountService>(), services.GetRequiredService<CategoryService>(),
+            new TransactionMasker(CounterpartyClassifier.CreateDefault(), new PseudonymRegistry(), contracts), new FixedTimeProvider(Today));
+
+        var json = JsonSerializer.Serialize(await Search(tools, account: "Riester"));
+        var valuation = Assert.Single((await Search(tools, type: "valuation")).Transactions);
+
+        Assert.DoesNotContain("4471", json);
+        Assert.Contains(KnownContractNumbers.Placeholder, json);
+        Assert.Equal((200m, nameof(TransactionKind.Valuation)), (valuation.Amount, valuation.Kind));
+    }
+
     [Fact]
     public async Task PendingFilter_SeparatesPendingFromBookedTransactions()
     {

@@ -138,15 +138,50 @@ internal static partial class ReceiptWords
     private static string WithoutFragment(string text, Match match) =>
         CleanText(text.Remove(match.Index, match.Length));
 
-    /// <summary>Erstes gültiges Datum; eines mit Uhrzeit in derselben Zeile hat Vorrang (Kaufzeitpunkt statt Mindesthaltbarkeit).</summary>
+    /// <summary>
+    /// Kaufdatum in dieser Reihenfolge: der TSE-Zeitstempel (deutsche Kassen drucken ihn, in UTC), dann ein Datum mit Uhrzeit in
+    /// derselben Zeile (Kaufzeitpunkt statt Mindesthaltbarkeit), dann das erste übrige. Zeilen mit Zeitspannen („Aktion vom 30.11.
+    /// bis 05.12.2026“) zählen nicht – sonst würde ein Werbetext zum Kaufdatum.
+    /// </summary>
     public static DateOnly? FindDate(IReadOnlyList<string> lines)
     {
+        if (FindTseDate(lines) is { } signed)
+        {
+            return signed;
+        }
         var candidates = lines
+            .Where(line => !DateRangeWords().IsMatch(line))
             .SelectMany(line => DatePattern().Matches(line).Select(m => (Date: ParseDate(m), WithTime: TimePattern().IsMatch(line))))
             .Where(c => c.Date is not null)
             .ToList();
         return candidates.FirstOrDefault(c => c.WithTime).Date ?? candidates.FirstOrDefault().Date;
     }
+
+    /// <summary>„2026-11-07T16:54:24.000Z“: Beginn der Transaktion laut TSE, in UTC – umgerechnet in deutsche Zeit.</summary>
+    private static DateOnly? FindTseDate(IReadOnlyList<string> lines)
+    {
+        foreach (var match in lines.Select(line => TseTimestamp().Match(line)).Where(m => m.Success))
+        {
+            if (DateTime.TryParseExact(match.Value[..16], "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var utc))
+            {
+                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, GermanTime.Value));
+            }
+        }
+        return null;
+    }
+
+    private static readonly Lazy<TimeZoneInfo> GermanTime = new(() =>
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return TimeZoneInfo.Local;
+        }
+    });
 
     public static bool HasLetters(string text, int minimum = 2) => text.Count(char.IsLetter) >= minimum;
 
@@ -194,6 +229,12 @@ internal static partial class ReceiptWords
 
     [GeneratedRegex(@"\b\d{1,2}:\d{2}\b")]
     private static partial Regex TimePattern();
+
+    [GeneratedRegex(@"\b20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}")]
+    private static partial Regex TseTimestamp();
+
+    [GeneratedRegex(@"\b(?:bis|vom|gültig|gueltig|Aktionszeitraum)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DateRangeWords();
 
     [GeneratedRegex(@"[¯–—]")]
     private static partial Regex MinusLookalikes();

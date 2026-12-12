@@ -32,6 +32,9 @@ public sealed record DashboardData(
 {
     public IReadOnlyList<DepotBalance> Depots { get; init; } = [];
 
+    /// <summary>Summe der Vorsorgeverträge – in <see cref="Assets"/> und <see cref="NetWorth"/> enthalten, aber bis zur Rente gebunden.</summary>
+    public decimal Pension { get; init; }
+
     /// <summary>Zeitraum, aus dem <see cref="PreviousMonth"/> berechnet ist: der Vormonat bis zum selben Tag wie heute.</summary>
     public DateRange PreviousMonthRange { get; init; }
 
@@ -91,6 +94,7 @@ public sealed class DashboardService(IUnitOfWorkFactory uowFactory)
             UncategorizedCount: (await uow.Transactions.GetUncategorizedRegularAsync(ct)).Count(t => t.Account is not { IsArchived: true }))
         {
             Depots = depots,
+            Pension = balances.Where(b => b.Type.IsPension()).Sum(b => b.Balance),
             PreviousMonthRange = previousMonth,
             CurrentMonthToDate = CashflowCalculator.Summarize(await uow.Transactions.GetCashflowItemsAsync(new DateRange(monthStart, today), ct)),
             Available = await GetAvailableMoneyAsync(uow, accounts, balances, monthStart, ct),

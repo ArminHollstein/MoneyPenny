@@ -36,7 +36,7 @@ internal sealed partial class SampleDataBuilder(MoneyPennyDbContext db, DateOnly
         var testbank = new Bank { Name = "Testbank", Bic = "TESTDEFFXXX", Color = "#2D7DD2" };
         db.Banks.Add(testbank);
 
-        _checking = NewAccount("Girokonto", ing, AccountType.Checking, "DE02500105170137075030", 3500, "#FF6200", 0);
+        _checking = NewAccount("Girokonto", ing, AccountType.Checking, "DE02500105170137075030", 7500, "#FF6200", 0);
         _savings = NewAccount("Tagesgeld", ing, AccountType.Savings, "DE89370400440532013000", 10000, "#2EA043", 1, interest: 2.5m);
         _card = NewAccount("Kreditkarte", testbank, AccountType.CreditCard, null, 0, "#8E7CC3", 2);
         _settlement = NewAccount("Depot-Verrechnung", ing, AccountType.Checking, "DE75512108001245126199", 4500, "#56B6C2", 3);
@@ -58,6 +58,7 @@ internal sealed partial class SampleDataBuilder(MoneyPennyDbContext db, DateOnly
         }
         AddRefundsAndOddities(tags);
         AddSavingsCertificate();
+        AddPensionContract();
         AddTaxDetails();
         AddPendingBookings();
         AddWebsitesAndNotes();

@@ -118,10 +118,11 @@
                                                                 <ui:SymbolIcon Symbol="Add24" />
                                                             </ui:Button.Icon>
                                                         </ui:Button>
-                                                        <ui:Button Command="{Binding DataContext.ReconcileCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                        <ui:Button x:Name="ReconcileButton"
+                                                                   Command="{Binding DataContext.ReconcileCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                                                    Style="{StaticResource CardIconButton}" ToolTip="Saldo mit Kontoauszug abgleichen">
                                                             <ui:Button.Icon>
-                                                                <ui:SymbolIcon Symbol="CheckmarkCircle24" />
+                                                                <ui:SymbolIcon x:Name="ReconcileIcon" Symbol="CheckmarkCircle24" />
                                                             </ui:Button.Icon>
                                                         </ui:Button>
                                                         <ui:Button Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=Page}}"
@@ -151,6 +152,12 @@
                                             <DataTrigger Binding="{Binding IsReconciled}" Value="True">
                                                 <Setter TargetName="ReconIcon" Property="Symbol" Value="CheckmarkCircle24" />
                                                 <Setter TargetName="ReconIcon" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsPension}" Value="True">
+                                                <Setter TargetName="ReconcileIcon" Property="Symbol" Value="DocumentEdit24" />
+                                                <Setter TargetName="ReconcileButton" Property="ToolTip" Value="Stand laut Standmitteilung erfassen" />
+                                                <Setter TargetName="ReconIcon" Property="Symbol" Value="ShieldCheckmark24" />
+                                                <Setter TargetName="ReconIcon" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsArchived}" Value="True">
                                                 <Setter TargetName="CardRoot" Property="Opacity" Value="0.6" />

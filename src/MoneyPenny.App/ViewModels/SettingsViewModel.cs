@@ -139,6 +139,19 @@ public sealed partial class SettingsViewModel(
         return true;
     }
 
+    /// <summary>Vorsorgeverträge zählen auf der Übersicht im Nettovermögen mit.</summary>
+    [ObservableProperty]
+    public partial bool PensionInNetWorth { get; set; }
+
+    partial void OnPensionInNetWorthChanged(bool value)
+    {
+        if (value != settings.Current.PensionInNetWorth)
+        {
+            settings.Current.PensionInNetWorth = value;
+            settings.Save();
+        }
+    }
+
     /// <summary>Kurse online abrufen erlaubt (dabei gehen die ISINs an die Kursquelle).</summary>
     [ObservableProperty]
     public partial bool OnlinePricesAllowed { get; set; }
@@ -193,6 +206,7 @@ public sealed partial class SettingsViewModel(
         SelectedUnusualThreshold = UnusualThresholdOptions.FirstOrDefault(o => o.Value == settings.Current.UnusualAmountThreshold)
                                    ?? new Option<decimal>(settings.Current.UnusualAmountThreshold, $"ab {MoneyFormat.Format(settings.Current.UnusualAmountThreshold)}");
         OnlinePricesAllowed = settings.Current.OnlinePricesAllowed;
+        PensionInNetWorth = settings.Current.PensionInNetWorth;
         UpdateCheckAllowed = settings.Current.UpdateCheckAllowed == true;
         ReceiptFolder = settings.Current.ReceiptFolder;
         WatchReceiptFolder = settings.Current.WatchReceiptFolder;

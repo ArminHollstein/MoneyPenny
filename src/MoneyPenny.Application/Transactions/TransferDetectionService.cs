@@ -1,4 +1,5 @@
 using MoneyPenny.Application.Abstractions;
+using MoneyPenny.Application.Banking;
 using MoneyPenny.Domain.Common;
 using MoneyPenny.Domain.Transactions;
 
@@ -82,12 +83,12 @@ public sealed class TransferDetectionService(IUnitOfWorkFactory uowFactory)
         await using var uow = uowFactory.Create();
         var accounts = await uow.Accounts.GetAllAsync(includeArchived: true, ct);
         var byId = accounts.ToDictionary(a => a.Id);
-        var detector = new OwnAccountIbanDetector(accounts);
+        var detector = new TransferTargetDetector(accounts);
         var transfers = new List<Transfer>();
         foreach (var transaction in await uow.Transactions.GetManyAsync(transactionIds, ct))
         {
             if (await uow.Transactions.FindTransferByTransactionAsync(transaction.Id, ct) is not null
-                || detector.FindTarget(transaction.AccountId, transaction.CounterpartyIban, transaction.Purpose) is not { } targetId)
+                || detector.FindTarget(transaction.AccountId, transaction.CounterpartyIban, transaction.Purpose, transaction.Amount) is not { } targetId)
             {
                 throw new DomainException("Eine der Buchungen wurde inzwischen geändert – bitte die Suche neu starten.");
             }
@@ -96,6 +97,10 @@ public sealed class TransferDetectionService(IUnitOfWorkFactory uowFactory)
             transfers.Add(transfer);
         }
         await uow.SaveChangesAsync(ct);
+        if (await PensionService.RefreshValuationsAsync(uow, transfers.Select(t => t.IncomingTransaction!.AccountId), ct))
+        {
+            await uow.SaveChangesAsync(ct);
+        }
         return transfers.SelectMany(t => new[] { t.OutgoingTransaction!.Id, t.IncomingTransaction!.Id }).ToList();
     }
 
@@ -114,10 +119,10 @@ public sealed class TransferDetectionService(IUnitOfWorkFactory uowFactory)
 
         var accounts = await uow.Accounts.GetAllAsync(includeArchived: true, ct);
         var names = accounts.ToDictionary(a => a.Id, a => a.Name);
-        var detector = new OwnAccountIbanDetector(accounts);
+        var detector = new TransferTargetDetector(accounts);
         return (await uow.Transactions.GetManyAsync(candidates, ct))
             .Where(t => t is { Kind: TransactionKind.Regular, IsPending: false } && t.Amount != 0)
-            .Select(t => (Transaction: t, Target: detector.FindTarget(t.AccountId, t.CounterpartyIban, t.Purpose)))
+            .Select(t => (Transaction: t, Target: detector.FindTarget(t.AccountId, t.CounterpartyIban, t.Purpose, t.Amount)))
             .Where(x => x.Target is not null)
             .OrderBy(x => x.Transaction.BookingDate).ThenBy(x => x.Transaction.Id)
             .Select(x => new MissingCounterpartSuggestion(x.Transaction.Id, x.Target!.Value, x.Transaction.BookingDate, x.Transaction.Amount,

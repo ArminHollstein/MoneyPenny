@@ -24,6 +24,21 @@
                           ToolTip="Hell, Dunkel oder passend zur Windows-Einstellung. Wirkt sofort." />
             </ui:CardControl>
 
+            <ui:CardControl Margin="0,8,0,0">
+                <ui:CardControl.Icon>
+                    <ui:SymbolIcon Symbol="ShieldCheckmark24" />
+                </ui:CardControl.Icon>
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Text="Altersvorsorge im Nettovermögen" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Direktversicherung, Riester und Kapitallebensversicherung zählen auf der Übersicht im Nettovermögen mit und stehen dort als „davon Altersvorsorge“. Ausgeschaltet zählen sie nicht mit – das Geld ist bis zur Rente gebunden. Die Auswertungen zeigen sie immer als eigene Gruppe." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding PensionInNetWorth}"
+                                 ToolTip="Eingeschaltet: Vorsorgeverträge zählen im Nettovermögen der Übersicht mit. Ausgeschaltet: nur frei verfügbares und angelegtes Vermögen." />
+            </ui:CardControl>
+
             <!--  Datensicherung  -->
             <TextBlock Margin="0,28,0,10" Style="{StaticResource SectionTitle}" Text="Datensicherung" />
             <ui:CardControl>

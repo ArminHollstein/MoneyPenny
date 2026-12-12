@@ -2,7 +2,9 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using MoneyPenny.Application;
 using MoneyPenny.Application.Abstractions;
+using MoneyPenny.Application.Banking;
 using MoneyPenny.Data;
+using MoneyPenny.Mcp.Masking;
 
 namespace MoneyPenny.Mcp.Tests;
 
@@ -43,6 +45,20 @@ internal sealed class McpTestDatabase : IAsyncDisposable
             provider.GetRequiredService<DatabaseOptions>(),
             new ListLogger<DatabaseAccess>());
         return (access, provider);
+    }
+
+    /// <summary>Wie <see cref="CreateAccess"/>, zusätzlich mit den Vertragsnummern für die Maskierung – wie im Server.</summary>
+    public (DatabaseAccess Access, ServiceProvider Services, KnownContractNumbers Contracts) CreateMaskedAccess()
+    {
+        var provider = NewProvider();
+        var contracts = new KnownContractNumbers(provider.GetRequiredService<AccountService>());
+        var access = new DatabaseAccess(
+            new FakeHelloVault(),
+            provider.GetRequiredService<IReadOnlyDatabaseSession>(),
+            provider.GetRequiredService<DatabaseOptions>(),
+            new ListLogger<DatabaseAccess>(),
+            contracts);
+        return (access, provider, contracts);
     }
 
     public ValueTask DisposeAsync()

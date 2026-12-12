@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using MoneyPenny.Application.Abstractions;
 using MoneyPenny.Data;
+using MoneyPenny.Mcp.Masking;
 using MoneyPenny.Platform.Security;
 
 namespace MoneyPenny.Mcp;
@@ -11,16 +12,28 @@ internal sealed class DatabaseUnavailableException(string message) : McpExceptio
 
 /// <summary>
 /// Öffnet die Datenbank beim ersten Tool-Aufruf: Windows Hello, dann schreibgeschützt. Gleichzeitige Aufrufe teilen sich
-/// einen Versuch (nie zwei Hello-Dialoge); schlägt er fehl, startet erst der nächste Aufruf einen neuen.
+/// einen Versuch (nie zwei Hello-Dialoge); schlägt er fehl, startet erst der nächste Aufruf einen neuen. Danach liest jeder
+/// Aufruf die Vertragsnummern für die Maskierung neu (<see cref="KnownContractNumbers"/>) – jedes Werkzeug ruft
+/// <see cref="EnsureOpenAsync"/> vor dem ersten Lesen auf.
 /// </summary>
 internal sealed class DatabaseAccess(
-    IHelloVault hello, IReadOnlyDatabaseSession session, DatabaseOptions options, ILogger<DatabaseAccess> log)
+    IHelloVault hello, IReadOnlyDatabaseSession session, DatabaseOptions options, ILogger<DatabaseAccess> log,
+    KnownContractNumbers? contracts = null)
 {
     private readonly Lock _gate = new();
     private Task? _opening;
 
     /// <exception cref="DatabaseUnavailableException">Hello abgebrochen, nicht eingerichtet oder Datenbank unpassend.</exception>
-    public Task EnsureOpenAsync(CancellationToken ct = default)
+    public async Task EnsureOpenAsync(CancellationToken ct = default)
+    {
+        await OpeningAsync().WaitAsync(ct);
+        if (contracts is not null)
+        {
+            await contracts.RefreshAsync(ct);
+        }
+    }
+
+    private Task OpeningAsync()
     {
         lock (_gate)
         {
@@ -29,7 +42,7 @@ internal sealed class DatabaseAccess(
                 // Ohne Token: Bricht ein Aufrufer ab, sollen die anderen trotzdem den laufenden Versuch nutzen.
                 _opening = OpenAsync();
             }
-            return _opening.WaitAsync(ct);
+            return _opening;
         }
     }
 

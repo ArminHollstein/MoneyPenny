@@ -61,6 +61,9 @@ public abstract partial class EditorViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => CloseRequested?.Invoke(false);
 
+    /// <summary>Schließt den Dialog von sich aus, z. B. wenn der bearbeitete Eintrag in einem anderen Dialog gelöscht wurde.</summary>
+    protected void RequestClose(bool changed) => CloseRequested?.Invoke(changed);
+
     private bool CanSave() => !IsBusy;
 
     protected abstract Task SaveCoreAsync();

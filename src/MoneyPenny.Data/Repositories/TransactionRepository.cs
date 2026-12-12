@@ -72,7 +72,8 @@ internal sealed class TransactionRepository(MoneyPennyDbContext db) : ITransacti
     public async Task<List<ExcludedBooking>> GetExcludedBookingsAsync(DateRange range, CancellationToken ct = default)
     {
         var bookings = await db.Transactions
-            .Where(t => t.Kind != TransactionKind.Regular && !t.Account!.IsArchived)
+            // Nur Umbuchungen und Wertpapierhandel: Eine Wertentwicklung bewegt kein Geld zwischen Konten.
+            .Where(t => (t.Kind == TransactionKind.Transfer || t.Kind == TransactionKind.SecurityTrade) && !t.Account!.IsArchived)
             .Where(t => range.From == null || t.BookingDate >= range.From)
             .Where(t => range.To == null || t.BookingDate <= range.To)
             .Select(t => new { t.Id, t.AccountId, t.BookingDate, t.Amount, t.Kind, t.Counterparty })
@@ -220,7 +221,8 @@ internal sealed class TransactionRepository(MoneyPennyDbContext db) : ITransacti
 
     public Task<List<TransferCandidate>> GetUnlinkedTransferCandidatesAsync(int excludeAccountId, DateRange range, CancellationToken ct = default) =>
         db.Transactions
-            .Where(t => t.AccountId != excludeAccountId && t.Kind != TransactionKind.SecurityTrade && !t.IsPending)
+            .Where(t => t.AccountId != excludeAccountId && t.Kind != TransactionKind.SecurityTrade && t.Kind != TransactionKind.Valuation
+                        && !t.IsPending)
             .Where(t => range.From == null || t.BookingDate >= range.From)
             .Where(t => range.To == null || t.BookingDate <= range.To)
             .Where(t => !db.Transfers.Any(x => x.OutgoingTransactionId == t.Id || x.IncomingTransactionId == t.Id))

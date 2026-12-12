@@ -12,9 +12,12 @@ public static class DashboardToolTips
     private const string NotCounted = "Umbuchungen und Wertpapiergeschäfte zählen nicht mit.";
 
     /// <summary>Vermögen je Kontoart und Depots, abzüglich Kredite – dieselben Zahlen wie die Kachel.</summary>
-    public static IReadOnlyList<BreakdownRow> NetWorth(IReadOnlyList<AccountBalance> accounts, IReadOnlyList<DepotBalance> depots)
+    /// <param name="includePension">Vorsorgeverträge zählen mit; sonst stehen sie nur als Hinweis darunter.</param>
+    public static IReadOnlyList<BreakdownRow> NetWorth(IReadOnlyList<AccountBalance> accounts, IReadOnlyList<DepotBalance> depots,
+        bool includePension = true)
     {
-        var assets = accounts.Where(a => !a.Type.IsLiability()).ToList();
+        var pension = accounts.Where(a => a.Type.IsPension()).ToList();
+        var assets = accounts.Where(a => !a.Type.IsLiability() && (includePension || !a.Type.IsPension())).ToList();
         var loans = accounts.Where(a => a.Type.IsLiability()).ToList();
         var liabilities = -loans.Sum(a => a.Balance);
         var total = assets.Sum(a => a.Balance) + depots.Sum(d => d.MarketValue);
@@ -34,8 +37,17 @@ public static class DashboardToolTips
             rows.Add(new(BreakdownRowKind.Item, Counted("− Kredite & Darlehen", loans.Count), Money(liabilities)));
         }
         rows.Add(new(BreakdownRowKind.Total, "= Nettovermögen", Money(total - liabilities)));
+        if (pension.Count > 0)
+        {
+            rows.Add(includePension
+                ? new(BreakdownRowKind.Item, "davon Altersvorsorge", Money(pension.Sum(a => a.Balance)))
+                : new(BreakdownRowKind.Item, "Altersvorsorge, nicht enthalten", Money(pension.Sum(a => a.Balance))));
+        }
         rows.Add(new(BreakdownRowKind.Note,
-            "Kontostände wie unter „Kontostände“ (mit Vormerkungen), Depots zum letzten Kurs. Archivierte Konten zählen nicht mit."));
+            "Kontostände wie unter „Kontostände“ (mit Vormerkungen), Depots zum letzten Kurs. Archivierte Konten zählen nicht mit."
+            + (pension.Count == 0 ? "" : includePension
+                ? " Altersvorsorge laut letzter Standmitteilung plus Beiträge, bis zur Rente gebunden."
+                : " Ob Altersvorsorge mitzählt, stellst du in den Einstellungen ein.")));
         return rows;
     }
 

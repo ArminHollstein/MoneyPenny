@@ -26,7 +26,18 @@ public sealed class AccountCardViewModel(AccountSummary summary)
     public bool IsArchived => summary.Account.IsArchived;
     public AccountType Type => summary.Account.Type;
 
-    public string? Detail => summary.Account switch
+    /// <summary>Vertrag der Altersvorsorge: Stand laut Standmitteilung statt Saldenabgleich.</summary>
+    public bool IsPension => summary.Account.Type.IsPension();
+
+    public string? Detail => IsPension ? PensionDetail : InterestDetail;
+
+    private string? PensionDetail => string.Join(" · ", new[]
+    {
+        summary.Account.ContractNumber is { } number ? $"Vertrag {number}" : null,
+        summary.Account.MaturityDate is { } start ? $"Rentenbeginn {start:dd.MM.yyyy}" : null,
+    }.Where(s => s is not null)) is { Length: > 0 } text ? text : null;
+
+    private string? InterestDetail => summary.Account switch
     {
         { InterestRate: { } rate, MaturityDate: { } maturity } => $"{rate.ToString("0.##", MoneyFormat.Culture)} % · fällig {maturity:dd.MM.yyyy}",
         { InterestRate: { } rate } => $"{rate.ToString("0.##", MoneyFormat.Culture)} % Zinsen",
@@ -43,6 +54,7 @@ public sealed class AccountCardViewModel(AccountSummary summary)
     public string? ReconciliationText => summary.LastReconciliation switch
     {
         null => null,
+        { } r when IsPension => $"Standmitteilung vom {r.Date:dd.MM.yyyy}",
         { IsBalanced: true } r => $"Abgeglichen am {r.Date:dd.MM.yyyy}",
         { } r => $"Differenz {MoneyFormat.Format(r.Difference, signed: true)} zum Auszug vom {r.Date:dd.MM.yyyy}",
     };
@@ -121,6 +133,11 @@ public sealed partial class AccountsViewModel(
     [RelayCommand]
     private async Task ReconcileAsync(AccountCardViewModel card)
     {
+        if (card.IsPension)
+        {
+            await RecordPensionStatementAsync(card);
+            return;
+        }
         var result = await editors.ReconcileAsync(card.Id, card.Name, card.Balance);
         if (result is not { } r)
         {
@@ -135,6 +152,24 @@ public sealed partial class AccountsViewModel(
             Dialogs.ShowWarning("Differenz gefunden",
                 $"Berechnet {MoneyFormat.Format(r.CalculatedBalance)}, laut Auszug {MoneyFormat.Format(r.StatementBalance)} – Differenz {MoneyFormat.Format(r.Difference, signed: true)}.");
         }
+        await RunAsync(LoadAsync);
+    }
+
+    private async Task RecordPensionStatementAsync(AccountCardViewModel card)
+    {
+        var valuation = await editors.RecordPensionStatementAsync(card.Id, card.Name, card.Balance);
+        if (valuation is { } v)
+        {
+            var show = new MessageAction("Anzeigen", () =>
+            {
+                navigator.ShowTransactions(card.Id);
+                return Task.CompletedTask;
+            });
+            Dialogs.ShowSuccess(v == 0
+                ? $"Stand von „{card.Name}“ erfasst – keine Wertentwicklung seit der letzten Mitteilung."
+                : $"Stand von „{card.Name}“ erfasst – Wertentwicklung {MoneyFormat.Format(v, signed: true)}.", show);
+        }
+        // Auch nach Abbruch neu laden: Im Dialog gelöschte Mitteilungen ändern den Stand sofort.
         await RunAsync(LoadAsync);
     }
 

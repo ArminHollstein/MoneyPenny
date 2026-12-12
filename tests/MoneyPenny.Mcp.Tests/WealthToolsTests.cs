@@ -63,8 +63,8 @@ public sealed class WealthToolsTests : IAsyncLifetime
         var result = await CreateTools().WealthReport();
 
         var giro = result.Items.Single(i => i.Name == "Girokonto");
-        Assert.Equal(new WealthItem("Girokonto", "Checking", 1000m, 1300m, 300m), giro);
-        Assert.Equal(new WealthItem("Tagesgeld", "Savings", 5000m, 5000m, 0m), result.Items.Single(i => i.Name == "Tagesgeld"));
+        Assert.Equal(new WealthItem("Girokonto", "Checking", false, 1000m, 1300m, 300m), giro);
+        Assert.Equal(new WealthItem("Tagesgeld", "Savings", false, 5000m, 5000m, 0m), result.Items.Single(i => i.Name == "Tagesgeld"));
     }
 
     [Fact]
@@ -77,6 +77,23 @@ public sealed class WealthToolsTests : IAsyncLifetime
         Assert.Equal(result.EndNetWorth - result.StartNetWorth, result.Change);
         Assert.Equal(result.EndNetWorth, result.History[^1].NetWorth);
         Assert.Equal(300m, result.Change);
+    }
+
+    [Fact]
+    public async Task PensionContracts_CountInNetWorth_AndAreSummedSeparately()
+    {
+        var factory = _database.Writer.GetRequiredService<IUnitOfWorkFactory>();
+        await new AccountService(factory).SaveAsync(new AccountDraft(null, "Riester", null, AccountType.Riester, null, "EUR", 8000m,
+            new DateOnly(2016, 1, 1), null, new DateOnly(2055, 1, 1), null, null, "RV-1234567"));
+
+        var result = await CreateTools().WealthReport();
+
+        var riester = result.Items.Single(i => i.Name == "Riester");
+        Assert.True(riester.IsPension);
+        Assert.Equal("Riester", riester.Type);
+        Assert.Equal(8000m, result.PensionValue);
+        Assert.Equal(1300m + 5000m - 2000m + 8000m, result.EndNetWorth);
+        Assert.False(result.Items.Single(i => i.Name == "Tagesgeld").IsPension);
     }
 
     [Fact]

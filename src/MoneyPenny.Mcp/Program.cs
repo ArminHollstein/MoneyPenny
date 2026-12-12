@@ -32,6 +32,7 @@ builder.Services.AddSingleton<DatabaseAccess>();
 // Maskierung: Eine Registry für die ganze Sitzung, damit dieselbe Person überall dasselbe Pseudonym behält.
 builder.Services.AddSingleton<ICounterpartyClassifier>(CounterpartyClassifier.CreateDefault());
 builder.Services.AddSingleton<PseudonymRegistry>();
+builder.Services.AddSingleton<KnownContractNumbers>();
 builder.Services.AddSingleton<TransactionMasker>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services

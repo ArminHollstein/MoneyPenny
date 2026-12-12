@@ -51,6 +51,9 @@ public sealed class AppSettings
     /// <summary>Geldfluss: hinter allen Ebenen des Ausgabenbaums noch die Gegenseiten zeigen.</summary>
     public bool MoneyFlowCounterparties { get; set; }
 
+    /// <summary>Übersicht: Vorsorgeverträge zählen im Nettovermögen mit (als „davon Altersvorsorge“ ausgewiesen).</summary>
+    public bool PensionInNetWorth { get; set; } = true;
+
     /// <summary>Depot-Sankey: 1 = Depotwert am Ende, 2 = je Wertpapiergruppe, 3 = je Position; <c>null</c> = alle Stufen.</summary>
     public int? DepotFlowLevels { get; set; }
 }

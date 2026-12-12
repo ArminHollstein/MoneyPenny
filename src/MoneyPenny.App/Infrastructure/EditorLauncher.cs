@@ -119,6 +119,14 @@ public sealed class EditorLauncher(IServiceProvider services, DialogService dial
         return dialogs.ShowEditor(editor) ? editor.Result : null;
     }
 
+    /// <summary>Standmitteilung eines Vorsorgevertrags erfassen. Liefert die Wertentwicklung, <c>null</c> bei Abbruch.</summary>
+    public async Task<decimal?> RecordPensionStatementAsync(int accountId, string accountName, decimal value)
+    {
+        var editor = Create<PensionStatementEditorViewModel>();
+        await editor.InitializeAsync(accountId, accountName, value);
+        return dialogs.ShowEditor(editor) ? editor.Valuation : null;
+    }
+
     public bool EditBank(Bank? bank)
     {
         var editor = Create<BankEditorViewModel>();
@@ -250,7 +258,15 @@ public sealed class EditorLauncher(IServiceProvider services, DialogService dial
     {
         var editor = Create<ReceiptEditorViewModel>();
         await editor.InitializeForEditAsync(receiptId);
-        return dialogs.ShowEditor(editor);
+        if (!dialogs.ShowEditor(editor))
+        {
+            return false;
+        }
+        if (editor is { Relinked: true, ResultMessage: { } message })
+        {
+            dialogs.ShowSuccess(message);
+        }
+        return true;
     }
 
     /// <summary>

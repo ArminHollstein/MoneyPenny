@@ -16,7 +16,8 @@ public sealed record AccountDraft(
     decimal? InterestRate,
     DateOnly? MaturityDate,
     string? Color,
-    string? Notes);
+    string? Notes,
+    string? ContractNumber = null);
 
 /// <param name="Balance">Kontostand einschließlich Vormerkungen – sie sind bezahlt, nur von der Bank noch nicht verarbeitet.</param>
 public sealed record AccountSummary(Account Account, decimal Balance, ReconciliationResult? LastReconciliation)
@@ -99,6 +100,7 @@ public sealed class AccountService(IUnitOfWorkFactory uowFactory)
         account.MaturityDate = draft.Type.HasMaturity() ? draft.MaturityDate : null;
         account.Color = draft.Color;
         account.Notes = string.IsNullOrWhiteSpace(draft.Notes) ? null : draft.Notes.Trim();
+        account.ContractNumber = draft.Type.IsPension() && !string.IsNullOrWhiteSpace(draft.ContractNumber) ? draft.ContractNumber.Trim() : null;
 
         if (draft.Id is null)
         {

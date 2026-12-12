@@ -17,6 +17,9 @@ public sealed class ReceiptService(IUnitOfWorkFactory uowFactory, ReceiptRecogni
     /// <summary>Die Bank bucht eine Kartenzahlung meist am selben oder an einem der nächsten Tage.</summary>
     public const int DaysBefore = 1, DaysAfter = 5;
 
+    /// <summary>So weit vor dem Kaufdatum sucht der Dialog noch Buchungen beim selben Händler – gegen doppelt erfasste Einkäufe.</summary>
+    public const int EarlierSameMerchantDays = 45;
+
     /// <summary>Rundungsspielraum zwischen Bonsumme und Bankbetrag.</summary>
     private const decimal AmountTolerance = 0.01m;
 
@@ -69,7 +72,8 @@ public sealed class ReceiptService(IUnitOfWorkFactory uowFactory, ReceiptRecogni
 
     /// <summary>
     /// Gespeicherten Bon ändern: Kopf und Positionen werden ersetzt, eine verknüpfte Buchung wird neu aufgeteilt. Die Verknüpfung
-    /// selbst bleibt (lösen über <see cref="UnlinkAsync"/>).
+    /// bleibt, außer <see cref="ReceiptInput.Target"/> nennt eine andere Buchung (<see cref="ReceiptTarget.LinkTransaction"/>);
+    /// lösen über <see cref="UnlinkAsync"/>.
     /// </summary>
     public async Task<ReceiptSaveResult> UpdateAsync(int receiptId, ReceiptInput input, bool recalculateOtherReceipts = false,
         CancellationToken ct = default)
@@ -82,6 +86,8 @@ public sealed class ReceiptService(IUnitOfWorkFactory uowFactory, ReceiptRecogni
         receipt.Total = input.Total;
         receipt.RemoveAllItems();
         var changedArticles = await AddItemsAsync(uow, receipt, input, ct);
+        var removedPending = input.Target is ReceiptTarget.LinkTransaction link && link.TransactionId != receipt.TransactionId
+                             && await RelinkAsync(uow, receipt, link.TransactionId, ct);
 
         if (receipt.TransactionId is { } transactionId && await uow.Transactions.FindAsync(transactionId, ct) is { Kind: TransactionKind.Regular } transaction)
         {
@@ -92,7 +98,33 @@ public sealed class ReceiptService(IUnitOfWorkFactory uowFactory, ReceiptRecogni
             await ReceiptSplitting.ResplitLinkedAsync(uow, changedArticles, receipt.Id, ct);
         }
         await uow.SaveChangesAsync(ct);
-        return new ReceiptSaveResult(receipt.Id, receipt.TransactionId);
+        return new ReceiptSaveResult(receipt.Id, receipt.TransactionId, removedPending);
+    }
+
+    /// <summary>
+    /// Hängt den Bon an eine andere Buchung. Die bisherige behält ihre Aufteilung (wie beim Lösen) – war sie aber eine selbst
+    /// angelegte Vormerkung, gab es sie nur für diesen Bon: Sie wird gelöscht, sonst zählte der Einkauf doppelt.
+    /// </summary>
+    private static async Task<bool> RelinkAsync(IUnitOfWork uow, Receipt receipt, int transactionId, CancellationToken ct)
+    {
+        var target = await uow.Transactions.FindAsync(transactionId, ct) ?? throw new DomainException("Die Buchung existiert nicht mehr.");
+        await EnsureLinkableAsync(uow, target, ct);
+        var previous = receipt.TransactionId is { } previousId ? await uow.Transactions.FindAsync(previousId, ct) : null;
+        receipt.TransactionId = target.Id;
+        if (previous is { IsPending: true, ImportHash: null })
+        {
+            uow.Transactions.Remove(previous);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Passende Buchungen für Händler, Summe und Kaufdatum – neu gesucht, wenn im Dialog Datum oder Summe geändert werden.</summary>
+    public async Task<IReadOnlyList<ReceiptTransactionCandidate>> FindCandidatesAsync(string merchant, decimal total, DateOnly date,
+        CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        return await FindCandidatesAsync(uow, merchant, total, date, ct);
     }
 
     /// <summary>Datei aus dem Bon-Ordner, die kein Kassenbon ist: merken, damit sie nicht erneut angeboten wird.</summary>
@@ -252,18 +284,28 @@ public sealed class ReceiptService(IUnitOfWorkFactory uowFactory, ReceiptRecogni
         return suggester.Suggest(facts)?.CategoryId;
     }
 
+    /// <summary>
+    /// Erst die Buchungen im üblichen Zeitraum um den Kauf (gleicher Händler zuerst), dahinter gebuchte Zahlungen beim selben
+    /// Händler bis <see cref="EarlierSameMerchantDays"/> Tage davor (<see cref="ReceiptTransactionCandidate.IsEarlier"/>).
+    /// </summary>
     private static async Task<IReadOnlyList<ReceiptTransactionCandidate>> FindCandidatesAsync(IUnitOfWork uow, string merchant,
         decimal total, DateOnly date, CancellationToken ct)
     {
+        var from = date.AddDays(-DaysBefore);
         var transactions = await uow.Transactions.GetReceiptCandidatesAsync(-total - AmountTolerance, -total + AmountTolerance,
-            date.AddDays(-DaysBefore), date.AddDays(DaysAfter), ct);
-        return transactions
+            date.AddDays(-EarlierSameMerchantDays), date.AddDays(DaysAfter), ct);
+        var all = transactions
             .Select(t => new ReceiptTransactionCandidate(t.Id, t.AccountId, t.Account?.Name ?? "", t.BookingDate, t.Amount, t.Counterparty,
-                t.IsPending, CounterpartyKey.Matches(merchant, t.Counterparty)))
+                t.IsPending, CounterpartyKey.Matches(merchant, t.Counterparty)) { IsEarlier = t.BookingDate < from })
+            .ToList();
+        var near = all.Where(c => !c.IsEarlier)
             .OrderByDescending(c => c.SameMerchant)
             .ThenBy(c => Math.Abs(c.BookingDate.DayNumber - date.DayNumber))
-            .ThenBy(c => c.TransactionId)
-            .ToList();
+            .ThenBy(c => c.TransactionId);
+        var earlier = all.Where(c => c is { IsEarlier: true, SameMerchant: true, IsPending: false })
+            .OrderByDescending(c => c.BookingDate)
+            .ThenBy(c => c.TransactionId);
+        return [.. near, .. earlier];
     }
 
     private static async Task<Transaction?> ApplyTargetAsync(IUnitOfWork uow, ReceiptInput input, Receipt receipt, CancellationToken ct)

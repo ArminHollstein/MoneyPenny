@@ -22,6 +22,9 @@ public static class DisplayNames
         AccountType.Loan => "Kredit / Darlehen",
         AccountType.BuildingSavings => "Bausparvertrag",
         AccountType.CapitalFormingSavings => "VL-Sparen",
+        AccountType.DirectInsurance => "Direktversicherung",
+        AccountType.Riester => "Riester-Vertrag",
+        AccountType.EndowmentInsurance => "Kapitallebensversicherung",
         _ => type.ToString(),
     };
 
@@ -37,6 +40,9 @@ public static class DisplayNames
         AccountType.Loan => "Kredite & Darlehen",
         AccountType.BuildingSavings => "Bausparverträge",
         AccountType.CapitalFormingSavings => "VL-Sparverträge",
+        AccountType.DirectInsurance => "Direktversicherungen",
+        AccountType.Riester => "Riester-Verträge",
+        AccountType.EndowmentInsurance => "Kapitallebensversicherungen",
         _ => type.ToString(),
     };
 
@@ -52,6 +58,7 @@ public static class DisplayNames
         AccountType.Loan => SymbolRegular.ArrowTrendingDown24,
         AccountType.BuildingSavings => SymbolRegular.Home24,
         AccountType.CapitalFormingSavings => SymbolRegular.Briefcase24,
+        AccountType.DirectInsurance or AccountType.Riester or AccountType.EndowmentInsurance => SymbolRegular.ShieldCheckmark24,
         _ => SymbolRegular.Wallet24,
     };
 

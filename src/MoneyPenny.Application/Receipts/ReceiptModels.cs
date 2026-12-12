@@ -22,7 +22,14 @@ public sealed record ProposedItem(DraftItem Draft, int? ArticleId, string Articl
 /// <summary>Bankbuchung, zu der der Bon passt; <see cref="SameMerchant"/>-Treffer stehen vorn.</summary>
 public sealed record ReceiptTransactionCandidate(
     int TransactionId, int AccountId, string AccountName, DateOnly BookingDate, decimal Amount, string Counterparty,
-    bool IsPending, bool SameMerchant);
+    bool IsPending, bool SameMerchant)
+{
+    /// <summary>
+    /// Deutlich vor dem Kaufdatum gebucht, aber gleicher Betrag beim selben Händler: wahrscheinlich derselbe Einkauf mit falsch
+    /// erkanntem oder eingetragenem Datum. Eine Vormerkung würde ihn doppelt zählen.
+    /// </summary>
+    public bool IsEarlier { get; init; }
+}
 
 /// <summary>Vorschlag für den Bon-Dialog: erkannter Bon, Artikel und Kategorien je Position, passende Buchungen.</summary>
 public sealed record ReceiptProposal(
@@ -67,8 +74,11 @@ public sealed record ReceiptSummary(int ReceiptId, string Merchant, DateOnly Pur
 /// <summary>Gespeicherter Bon zum Bearbeiten: Positionen als Vorschlag (alle mit ihrem Artikel), Bild, verknüpfte Buchung.</summary>
 public sealed record ReceiptEditData(ReceiptProposal Proposal, PreparedImage? Image, int? TransactionId);
 
-/// <summary>Gespeicherter Bon; <see cref="TransactionId"/> ist die verknüpfte oder neu vorgemerkte Buchung.</summary>
-public sealed record ReceiptSaveResult(int ReceiptId, int? TransactionId);
+/// <summary>
+/// Gespeicherter Bon; <see cref="TransactionId"/> ist die verknüpfte oder neu vorgemerkte Buchung. <see cref="RemovedPending"/>:
+/// Der Bon wurde mit einer anderen Buchung verknüpft und die Vormerkung, an der er hing, gelöscht.
+/// </summary>
+public sealed record ReceiptSaveResult(int ReceiptId, int? TransactionId, bool RemovedPending = false);
 
 /// <summary>Bild oder PDF, wie es beim Bon abgelegt wird.</summary>
 public sealed record PreparedImage(byte[] Data, string MediaType);

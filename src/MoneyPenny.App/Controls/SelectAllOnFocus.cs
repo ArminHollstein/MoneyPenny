@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace MoneyPenny.App.Controls;
 
@@ -20,24 +21,39 @@ public static class SelectAllOnFocus
 
     private static bool Applies(TextBox box) => !box.AcceptsReturn && !box.IsReadOnly;
 
+    /// <summary>
+    /// Nur bei einem Wechsel innerhalb der App (Tab, Dialog). Kommt der Fokus von außen zurück (Alt+Tab, Fenster wieder aktiv),
+    /// ist <c>OldFocus</c> leer – dann bleibt die Schreibmarke, wo sie war.
+    /// </summary>
     private static void OnGotFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        if (sender is TextBox box && Applies(box))
+        if (sender is TextBox box && Applies(box) && e.OldFocus is not null)
         {
-            box.SelectAll();
+            SelectAllAfterFocus(box);
         }
     }
 
     /// <summary>
     /// Der erste Klick in ein Feld ohne Fokus setzt sonst die Schreibmarke und hebt die Markierung wieder auf. Er setzt deshalb
-    /// nur den Fokus; weitere Klicks verhalten sich wie gewohnt.
+    /// nur den Fokus und markiert; weitere Klicks verhalten sich wie gewohnt.
     /// </summary>
     private static void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is TextBox box && Applies(box) && !box.IsKeyboardFocusWithin)
         {
             box.Focus();
+            SelectAllAfterFocus(box);
             e.Handled = true;
         }
     }
+
+    /// <summary>Erst danach: Das WPF-UI-Textfeld setzt beim Fokus selbst die Schreibmarke ans Ende und höbe die Markierung auf.</summary>
+    private static void SelectAllAfterFocus(TextBox box) =>
+        box.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (box.IsKeyboardFocusWithin)
+            {
+                box.SelectAll();
+            }
+        });
 }

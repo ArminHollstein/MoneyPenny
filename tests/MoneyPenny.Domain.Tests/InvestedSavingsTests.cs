@@ -75,6 +75,6 @@ public class InvestedSavingsTests
     public void SavingsAccountTypes()
     {
         Assert.Equal([AccountType.Savings, AccountType.FixedDeposit, AccountType.SavingsBook, AccountType.BuildingSavings,
-            AccountType.CapitalFormingSavings], Enum.GetValues<AccountType>().Where(t => t.IsSavings()));
+            AccountType.CapitalFormingSavings, AccountType.DirectInsurance, AccountType.Riester, AccountType.EndowmentInsurance], Enum.GetValues<AccountType>().Where(t => t.IsSavings()));
     }
 }

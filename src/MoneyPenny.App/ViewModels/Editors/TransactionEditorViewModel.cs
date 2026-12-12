@@ -401,15 +401,18 @@ public sealed partial class TransactionEditorViewModel(
     internal async Task ReloadAfterReceiptChangeAsync(int id)
     {
         Receipt = await receipts.GetForTransactionAsync(id);
-        if ((await transactions.GetAsync(id))?.Transaction is { } updated)
+        if ((await transactions.GetAsync(id))?.Transaction is not { } updated)
         {
-            // Im Bon-Dialog können neue Kategorien entstanden sein – ohne Neuladen stünden ihre Zeilen auf „Keine Kategorie“.
-            await ReloadCategoriesAsync();
-            IsSplit = false;
-            SplitLines.Clear();
-            LoadSplits(updated);
-            NotifySplitChanged();
+            // Der Bon hängt jetzt an einer anderen Buchung, und diese Vormerkung wurde dabei gelöscht.
+            RequestClose(true);
+            return;
         }
+        // Im Bon-Dialog können neue Kategorien entstanden sein – ohne Neuladen stünden ihre Zeilen auf „Keine Kategorie“.
+        await ReloadCategoriesAsync();
+        IsSplit = false;
+        SplitLines.Clear();
+        LoadSplits(updated);
+        NotifySplitChanged();
     }
 
     /// <summary>Verknüpfung lösen: Der Bon bleibt mit seinen Artikeln erhalten, die Aufteilung der Buchung auch.</summary>

@@ -13,6 +13,7 @@ public enum TransactionType
     Expense,
     Transfer,
     SecurityTrade,
+    Valuation,
 }
 
 public sealed record TransactionFilter

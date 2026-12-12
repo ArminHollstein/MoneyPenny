@@ -22,6 +22,7 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         b.Property(x => x.Iban).HasMaxLength(34);
         b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
         b.Property(x => x.Color).HasMaxLength(9);
+        b.Property(x => x.ContractNumber).HasMaxLength(50);
         b.Property(x => x.InterestRate).HasConversion(new ScaledDecimalConverter(ScaledDecimalConverter.Rate));
         b.HasOne(x => x.Bank).WithMany(x => x.Accounts).HasForeignKey(x => x.BankId).OnDelete(DeleteBehavior.Restrict);
         b.Ignore(x => x.IsLiability);

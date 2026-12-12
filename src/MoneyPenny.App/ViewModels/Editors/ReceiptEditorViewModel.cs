@@ -19,7 +19,8 @@ public sealed record ReceiptCandidateOption(ReceiptTransactionCandidate Candidat
 {
     public string Label =>
         $"{Candidate.BookingDate:dd.MM.yyyy} · {Candidate.AccountName} · {Candidate.Counterparty} · {MoneyFormat.Format(Candidate.Amount, signed: true)}"
-        + (Candidate.IsPending ? " · vorgemerkt" : "");
+        + (Candidate.IsPending ? " · vorgemerkt" : "")
+        + (Candidate.IsEarlier ? " · vor dem Kaufdatum" : "");
 }
 
 /// <summary>
@@ -37,8 +38,14 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
     /// <summary>Händlerformat, mit dem der Bon gelesen wurde.</summary>
     private string _layout = GenericLayout;
 
-    /// <summary>Gesetzt beim Bearbeiten eines gespeicherten Bons; dann gibt es keine Zielauswahl.</summary>
+    /// <summary>Gesetzt beim Bearbeiten eines gespeicherten Bons; dann lässt sich nur die verknüpfte Buchung wechseln.</summary>
     private int? _receiptId;
+
+    /// <summary>Solange ein Bon angezeigt wird, lösen Datum und Summe noch keine neue Suche nach Buchungen aus.</summary>
+    private bool _showing;
+
+    /// <summary>Zählt die Suchen mit; eine überholte Antwort wird verworfen.</summary>
+    private int _candidateSearch;
 
     public override string Title => IsEditMode ? "Kassenbon bearbeiten" : "Kassenbon";
     public override string SaveButtonText => IsEditMode ? "_Speichern" : "Ü_bernehmen";
@@ -51,7 +58,8 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
     public bool IsIgnored { get; private set; }
 
     public override string? SecondaryButtonText => AllowIgnore && !IsEditMode ? "Kein Kassenbon – _ignorieren" : null;
-    public bool ShowsTarget => !IsEditMode;
+    /// <summary>Vormerkung und „nur ablegen“ gibt es nur beim Übernehmen; ein gespeicherter Bon kann die Buchung wechseln.</summary>
+    public bool IsNewReceipt => !IsEditMode;
     public override double DialogWidth => 1300;
 
     public ObservableCollection<ReceiptItemRowViewModel> Items { get; } = [];
@@ -104,6 +112,14 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
     [ObservableProperty]
     public partial bool KeepOnly { get; set; }
 
+    /// <summary>Gespeicherter Bon: die Verknüpfung bleibt, wie sie ist.</summary>
+    [ObservableProperty]
+    public partial bool KeepLink { get; set; }
+
+    /// <summary>Warnung, wenn derselbe Betrag beim selben Händler schon vor dem Kaufdatum gebucht wurde.</summary>
+    [ObservableProperty]
+    public partial string? EarlierBookingHint { get; set; }
+
     [ObservableProperty]
     public partial ReceiptCandidateOption? SelectedCandidate { get; set; }
 
@@ -113,6 +129,9 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
     public bool HasCandidates => Candidates.Count > 0;
 
     public ReceiptSaveResult? Result { get; private set; }
+
+    /// <summary>Der gespeicherte Bon hängt jetzt an einer anderen Buchung.</summary>
+    public bool Relinked { get; private set; }
     public string? ResultMessage { get; private set; }
 
     public async Task InitializeAsync(string fileName, byte[] content)
@@ -153,6 +172,9 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
             }
             Show(data.Proposal);
             SourceText = data.TransactionId is null ? "Gespeicherter Bon ohne Buchung" : "Gespeicherter Bon – die verknüpfte Buchung wird mit aufgeteilt";
+            KeepLink = true;
+            IsReading = false;
+            await SearchCandidatesAsync();
         }
         catch (DomainException e)
         {
@@ -165,7 +187,72 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
         }
     }
 
-    partial void OnTotalTextChanged(string value) => UpdateSum();
+    partial void OnTotalTextChanged(string value)
+    {
+        UpdateSum();
+        _ = SearchCandidatesAsync();
+    }
+
+    partial void OnPurchaseDateChanged(DateTime? value) => _ = SearchCandidatesAsync();
+
+    /// <summary>
+    /// Neue Suche nach passenden Buchungen, nachdem Kaufdatum oder Summe geändert wurden – sonst bliebe bei einem falsch erkannten
+    /// Datum nur die Vormerkung, und der Einkauf zählte doppelt.
+    /// </summary>
+    private async Task SearchCandidatesAsync()
+    {
+        if (_showing || IsReading)
+        {
+            return;
+        }
+        var search = ++_candidateSearch;
+        var total = AmountParser.ParseOrNull(TotalText);
+        var date = PurchaseDate.ToDateOnly();
+        try
+        {
+            var found = total is { } t && date is { } d ? await receipts.FindCandidatesAsync(Merchant, t, d) : [];
+            if (search == _candidateSearch)
+            {
+                ShowCandidates(found);
+            }
+        }
+        catch (Exception e)
+        {
+            // Läuft im Hintergrund der Eingabe: Ein Fehler darf den Dialog nicht beenden, die Auswahl bleibt dann die alte.
+            log.LogWarning(e, "Kassenbon {File}: Suche nach passenden Buchungen fehlgeschlagen", _fileName);
+        }
+    }
+
+    /// <summary>
+    /// Vorauswahl beim Übernehmen: eine Buchung aus dem üblichen Zeitraum, sonst eine Vormerkung. Ältere Buchungen beim selben
+    /// Händler werden nie vorausgewählt, aber angeboten und angemahnt. Beim gespeicherten Bon bleibt die Wahl des Nutzers.
+    /// </summary>
+    private void ShowCandidates(IReadOnlyList<ReceiptTransactionCandidate> found)
+    {
+        var previous = SelectedCandidate?.Candidate.TransactionId;
+        Candidates.ReplaceWith(found.Select(c => new ReceiptCandidateOption(c)));
+        OnPropertyChanged(nameof(HasCandidates));
+        var near = Candidates.Where(c => !c.Candidate.IsEarlier).ToList();
+        SelectedCandidate = Candidates.FirstOrDefault(c => c.Candidate.TransactionId == previous) ?? near.FirstOrDefault() ?? Candidates.FirstOrDefault();
+        EarlierBookingHint = found.FirstOrDefault(c => c.IsEarlier) is { } earlier
+            ? $"Achtung: Am {earlier.BookingDate:dd.MM.yyyy} wurden bei „{earlier.Counterparty}“ schon {MoneyFormat.Format(-earlier.Amount)} gebucht – "
+              + "vermutlich dieser Einkauf. Kaufdatum prüfen und oben diese Buchung wählen, sonst zählt er doppelt."
+            : null;
+
+        if (IsEditMode)
+        {
+            if (LinkToTransaction && !HasCandidates)
+            {
+                KeepLink = true;
+            }
+            return;
+        }
+        if (!KeepOnly && (!LinkToTransaction || !HasCandidates))
+        {
+            LinkToTransaction = near.Count > 0;
+            CreatePending = !LinkToTransaction && !KeepOnly;
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -211,9 +298,11 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
         log.LogInformation("Kassenbon {File}: Format {Layout}, {Source}, {Items} Position(en), {Uncertain} unsicher, Summe geht auf: {Balanced}, {Candidates} passende Buchung(en)",
             _fileName, draft.Layout, draft.Source, draft.Items.Count, draft.Items.Count(i => i.IsUncertain), draft.IsBalanced, proposal.Candidates.Count);
 
+        _showing = true;
         Merchant = draft.Merchant;
         PurchaseDate = draft.PurchaseDate.ToDateTime();
         TotalText = draft.Total is { } total ? AmountParser.Format(total) : "";
+        _showing = false;
         SourceText = (draft.Source == ReceiptTextSource.PdfText ? "Text aus dem PDF" : "Texterkennung")
                      + (draft.Layout == GenericLayout ? "" : $" · Format {draft.Layout}");
         _layout = draft.Layout;
@@ -224,11 +313,8 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
         WarningsText = warnings.Any() ? string.Join(" ", warnings) : null;
 
         Items.ReplaceWith(proposal.Items.Select(i => new ReceiptItemRowViewModel(i, draft.Merchant, FindCategory(i.CategoryId), ItemsChanged)));
-        Candidates.ReplaceWith(proposal.Candidates.Select(c => new ReceiptCandidateOption(c)));
-        OnPropertyChanged(nameof(HasCandidates));
-        SelectedCandidate = Candidates.FirstOrDefault();
-        LinkToTransaction = HasCandidates;
-        CreatePending = !HasCandidates;
+        LinkToTransaction = false;
+        ShowCandidates(proposal.Candidates);
         ItemsChanged();
     }
 
@@ -328,15 +414,18 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
         var date = PurchaseDate.ToDateOnly() ?? throw new DomainException("Bitte das Kaufdatum angeben.");
         var total = AmountParser.ParseOrNull(TotalText) ?? throw new DomainException("Bitte die Summe laut Bon eintragen.");
 
-        var input = new ReceiptInput(Merchant.Trim(), date, total, Items.Select(i => i.ToInput()).ToList(),
-            IsEditMode ? new ReceiptTarget.KeepOnly() : Target());
+        var input = new ReceiptInput(Merchant.Trim(), date, total, Items.Select(i => i.ToInput()).ToList(), Target());
         var recalculate = await AskRecalculateOthersAsync();
         Result = _receiptId is { } receiptId
             ? await receipts.UpdateAsync(receiptId, input, recalculate)
             : await receipts.SaveAsync(input, _content, recalculate);
         log.LogInformation("Kassenbon {File} übernommen: Bon {Receipt}, Ziel {Target}, Buchung {Transaction}",
             _fileName, Result.ReceiptId, input.Target.GetType().Name, Result.TransactionId);
-        ResultMessage = IsEditMode ? "Kassenbon gespeichert." : input.Target switch
+        Relinked = IsEditMode && input.Target is ReceiptTarget.LinkTransaction;
+        ResultMessage = Relinked
+            ? $"Kassenbon mit der Buchung vom {SelectedCandidate?.Candidate.BookingDate:dd.MM.yyyy} verknüpft und die Buchung aufgeteilt."
+              + (Result.RemovedPending ? " Die Vormerkung, an der er bisher hing, wurde gelöscht." : "")
+            : IsEditMode ? "Kassenbon gespeichert." : input.Target switch
         {
             ReceiptTarget.LinkTransaction => $"Kassenbon übernommen – die Buchung ist nach {Items.Count} Position(en) aufgeteilt.",
             ReceiptTarget.CreatePending => "Kassenbon übernommen und als Vormerkung angelegt – der nächste Kontoauszug bucht sie.",
@@ -367,6 +456,10 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
 
     private ReceiptTarget Target()
     {
+        if (IsEditMode && !LinkToTransaction)
+        {
+            return new ReceiptTarget.KeepOnly();
+        }
         if (LinkToTransaction)
         {
             return new ReceiptTarget.LinkTransaction(SelectedCandidate?.Candidate.TransactionId

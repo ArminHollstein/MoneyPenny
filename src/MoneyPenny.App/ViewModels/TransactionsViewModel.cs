@@ -122,6 +122,7 @@ public sealed partial class TransactionsViewModel : PageViewModel, IFilterState
         new(TransactionType.Expense, "Ausgaben"),
         new(TransactionType.Transfer, "Umbuchungen"),
         new(TransactionType.SecurityTrade, "Wertpapiere"),
+        new(TransactionType.Valuation, "Wertentwicklung"),
     ];
 
     /// <summary>Nur bestimmte Buchungen, z. B. aus einer Meldung („3 Buchungen kategorisiert“ → Anzeigen).</summary>

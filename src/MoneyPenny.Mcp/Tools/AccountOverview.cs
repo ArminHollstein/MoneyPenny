@@ -1,4 +1,5 @@
 using MoneyPenny.Application.Banking;
+using MoneyPenny.Domain.Banking;
 
 namespace MoneyPenny.Mcp.Tools;
 
@@ -7,8 +8,8 @@ internal sealed record ReconciliationOverview(DateOnly Date, decimal StatementBa
 
 /// <summary>
 /// Konto für <c>list_accounts</c>. <see cref="Balance"/> ist der Stand einschließlich Vormerkungen, <see cref="PendingAmount"/>
-/// deren Summe, <see cref="BookedBalance"/> der Stand ohne sie wie auf dem Kontoauszug. Bewusst ohne IBAN und Notizen: Beides verlässt den Rechner erst mit der Maskierung
-/// (Plan-Schritt 6).
+/// deren Summe, <see cref="BookedBalance"/> der Stand ohne sie wie auf dem Kontoauszug. Bewusst ohne IBAN, Vertragsnummer und
+/// Notizen: Sie würden den Nutzer bzw. den Vertrag identifizieren.
 /// </summary>
 internal sealed record AccountOverview(
     string Name,
@@ -19,6 +20,7 @@ internal sealed record AccountOverview(
     decimal PendingAmount,
     decimal BookedBalance,
     bool IsLiability,
+    bool IsPension,
     bool IsArchived,
     DateOnly OpeningDate,
     DateOnly? ImportedUntil,
@@ -38,6 +40,7 @@ internal sealed record AccountOverview(
             summary.PendingAmount,
             summary.BookedBalance,
             account.IsLiability,
+            account.Type.IsPension(),
             account.IsArchived,
             account.OpeningDate,
             summary.ImportedUntil,

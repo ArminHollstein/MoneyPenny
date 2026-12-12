@@ -15,6 +15,7 @@ public sealed partial class DashboardViewModel(
     EditorLauncher editors,
     AppNavigator navigator,
     Infrastructure.Receipts.ReceiptInbox receiptInbox,
+    AppSettingsStore settings,
     DialogService dialogs) : PageViewModel(dialogs)
 {
     /// <summary>Neue Bons im überwachten Ordner – Hinweiskarte mit „Prüfen“.</summary>
@@ -92,13 +93,25 @@ public sealed partial class DashboardViewModel(
     [ObservableProperty]
     public partial bool HasAccounts { get; set; } = true;
 
+    /// <summary>Summe der Vorsorgeverträge; 0 blendet die Angabe in der Kachel aus.</summary>
+    [ObservableProperty]
+    public partial decimal Pension { get; set; }
+
+    /// <summary>„davon Altersvorsorge“ oder, wenn sie laut Einstellungen nicht mitzählt, „Altersvorsorge (nicht enthalten)“.</summary>
+    [ObservableProperty]
+    public partial string PensionLabel { get; set; } = "";
+
     protected override async Task LoadAsync()
     {
         var data = await dashboard.GetAsync(DateConversions.Today);
         var versus = VersusLabel(data.PreviousMonthRange);
 
-        NetWorth = data.NetWorth;
-        Assets = data.Assets;
+        var includePension = settings.Current.PensionInNetWorth;
+        var excludedPension = includePension ? 0 : data.Pension;
+        NetWorth = data.NetWorth - excludedPension;
+        Assets = data.Assets - excludedPension;
+        Pension = data.Pension;
+        PensionLabel = includePension ? "davon Altersvorsorge" : "Altersvorsorge (nicht enthalten)";
         Liabilities = data.Liabilities;
         CurrentMonth = data.CurrentMonth;
         IncomeComparison = PeriodComparison.Of(data.CurrentMonthToDate.Income, data.PreviousMonth.Income, higherIsGood: true, versus);
@@ -122,7 +135,7 @@ public sealed partial class DashboardViewModel(
     private void ShowToolTips(DashboardData data)
     {
         var today = DateConversions.Today;
-        NetWorthToolTip = DashboardToolTips.NetWorth(data.Accounts, data.Depots);
+        NetWorthToolTip = DashboardToolTips.NetWorth(data.Accounts, data.Depots, settings.Current.PensionInNetWorth);
         IncomeToolTip = DashboardToolTips.MonthComparison("Einnahmen",
             new(data.CurrentMonth.Income, data.CurrentMonthToDate.Income, data.PreviousMonth.Income), data.PreviousMonthRange, today,
             higherIsGood: true);

@@ -25,7 +25,8 @@ internal sealed class CashflowTools(
     [McpServerTool(Name = "cashflow_report", Title = "Einnahmen und Ausgaben", ReadOnly = true, Destructive = false, OpenWorld = false)]
     [Description("Einnahmen und Ausgaben je Monat und Kategorie, Fixkosten, Vorjahr (falls vorhanden) und größte Empfänger/Zahler. "
                  + "Ohne from: zwölf Kalendermonate bis to. Ausgaben sind hier positive Summen, Erstattungen sind abgezogen; "
-                 + "Umbuchungen und Wertpapierhandel zählen nicht. category gliedert nur die Kategorielisten eine Ebene tiefer auf, "
+                 + "Umbuchungen, Wertpapierhandel und Wertentwicklungen von Vorsorgeverträgen zählen nicht; Beiträge zu "
+                 + "Vorsorgeverträgen sind Umbuchungen (angelegt, keine Ausgabe). category gliedert nur die Kategorielisten eine Ebene tiefer auf, "
                  + "die übrigen Werte gelten weiter für alle Kategorien. Privatpersonen erscheinen als „Gegenseite #n“. "
                  + "TopPayees/TopPayers sind Salden je Gegenseite.")]
     public async Task<CashflowOverview> CashflowReport(

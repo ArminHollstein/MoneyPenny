@@ -35,8 +35,11 @@ public sealed record ImportContext(
 
     public PendingMatcherOptions PendingOptions { get; init; } = PendingMatcherOptions.Default;
 
-    /// <summary>Erkennt Überweisungen auf eigene Konten an der IBAN; ohne Detector nur Abgleich über Betrag und Datum.</summary>
-    public OwnAccountIbanDetector? IbanDetector { get; init; }
+    /// <summary>
+    /// Erkennt Überweisungen auf eigene Konten an der IBAN und Beiträge zu Vorsorgeverträgen an der Vertragsnummer; ohne
+    /// Detector nur Abgleich über Betrag und Datum.
+    /// </summary>
+    public TransferTargetDetector? TargetDetector { get; init; }
 }
 
 /// <summary>
@@ -153,7 +156,7 @@ public static class ImportPreviewBuilder
         var probes = valid.Select((r, i) => (r, i))
             .Where(x => statuses[x.i] is ImportRowStatus.New or ImportRowStatus.PossibleDuplicate && !pendingBookings.ContainsKey(x.i))
             .Select(x => (Probe: new TransferProbe(x.i, accountId, x.r.BookingDate!.Value, x.r.Amount!.Value),
-                Target: context.IbanDetector?.FindTarget(accountId, x.r.CounterpartyIban, x.r.Purpose)))
+                Target: context.TargetDetector?.FindTarget(accountId, x.r.CounterpartyIban, x.r.Purpose, x.r.Amount!.Value)))
             .ToList();
 
         var transfers = new Dictionary<int, TransferCandidate>();

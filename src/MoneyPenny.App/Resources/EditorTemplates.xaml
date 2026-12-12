@@ -47,17 +47,24 @@
                 <StackPanel>
                     <TextBlock Style="{StaticResource FormLabel}" Text="Kontotyp" />
                     <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"
-                              ToolTip="Art des Kontos, z. B. Girokonto, Tagesgeld, Festgeld, Kreditkarte oder Kredit. Bestimmt, ob Zinssatz und Fälligkeit abgefragt werden und ob der Saldo als Schuld zählt." />
+                              ToolTip="Art des Kontos, z. B. Girokonto, Tagesgeld, Festgeld, Kreditkarte, Kredit oder ein Vertrag der Altersvorsorge (Direktversicherung, Riester, Kapitallebensversicherung). Bestimmt, welche Felder abgefragt werden und ob der Saldo als Schuld zählt." />
                 </StackPanel>
                 <StackPanel Grid.Column="2">
-                    <TextBlock Style="{StaticResource FormLabel}" Text="Bank" />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="{Binding BankLabel}" />
                     <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding Banks}" SelectedItem="{Binding SelectedBank}"
-                              ToolTip="Bank, bei der das Konto geführt wird – für Gruppierung und Anzeige." />
+                              ToolTip="Bank bzw. Anbieter, bei dem das Konto oder der Vertrag geführt wird – für Gruppierung und Anzeige. Weitere unter Einstellungen › Banken." />
                 </StackPanel>
             </Grid>
 
-            <TextBlock Style="{StaticResource FormLabel}" Text="IBAN (optional)" />
-            <ui:TextBox PlaceholderText="DE00 0000 0000 0000 0000 00" ToolTip="IBAN des Kontos, mit oder ohne Leerzeichen. Wird auf Gültigkeit geprüft und beim CSV-Import zur Kontoerkennung genutzt." Text="{Binding Iban, UpdateSourceTrigger=PropertyChanged}" />
+            <StackPanel Visibility="{Binding ShowIban, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource FormLabel}" Text="IBAN (optional)" />
+                <ui:TextBox PlaceholderText="DE00 0000 0000 0000 0000 00" ToolTip="IBAN des Kontos, mit oder ohne Leerzeichen. Wird auf Gültigkeit geprüft und beim CSV-Import zur Kontoerkennung genutzt." Text="{Binding Iban, UpdateSourceTrigger=PropertyChanged}" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsPension, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource FormLabel}" Text="Vertragsnummer (optional)" />
+                <ui:TextBox PlaceholderText="z. B. RV-1234567" Text="{Binding ContractNumber, UpdateSourceTrigger=PropertyChanged}"
+                            ToolTip="Vertragsnummer laut Standmitteilung. Steht sie im Verwendungszweck einer Abbuchung, wird diese beim Import bzw. über „Umbuchungen finden“ zur Umbuchung auf diesen Vertrag – der Beitrag zählt dann als angelegt statt als Ausgabe. Mindestens 5 Zeichen; Leer- und Trennzeichen spielen keine Rolle." />
+            </StackPanel>
 
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -73,8 +80,8 @@
                                 ToolTip="Kontostand zu Beginn des Anfangsdatums in €, z. B. 1.234,56. Bei Krediten die offene Restschuld negativ. Alle späteren Buchungen werden darauf gerechnet." />
                 </StackPanel>
                 <StackPanel Grid.Column="2">
-                    <TextBlock Style="{StaticResource FormLabel}" Text="Anfangsdatum" />
-                    <DatePicker SelectedDate="{Binding OpeningDate}" ToolTip="Tag, ab dem MoneyPenny den Saldo berechnet. Buchungen davor zählen nicht zum Kontostand." />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="{Binding OpeningDateLabel}" />
+                    <DatePicker SelectedDate="{Binding OpeningDate}" ToolTip="Tag, ab dem MoneyPenny den Saldo berechnet. Buchungen davor zählen nicht zum Kontostand. Bei Verträgen der Altersvorsorge der Vertragsbeginn oder der Tag der ersten erfassten Standmitteilung." />
                 </StackPanel>
                 <StackPanel Grid.Column="4">
                     <TextBlock Style="{StaticResource FormLabel}" Text="Währung" />
@@ -96,8 +103,8 @@
                                 ToolTip="Nominaler Zinssatz pro Jahr in Prozent, z. B. 2,75. Leer lassen, wenn unbekannt." />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Visibility="{Binding ShowMaturity, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Style="{StaticResource FormLabel}" Text="Fällig am" />
-                    <DatePicker SelectedDate="{Binding MaturityDate}" ToolTip="Ende der Laufzeit, z. B. bei Festgeld, Bausparvertrag oder Kredit." />
+                    <TextBlock Style="{StaticResource FormLabel}" Text="{Binding MaturityLabel}" />
+                    <DatePicker SelectedDate="{Binding MaturityDate}" ToolTip="Ende der Laufzeit, z. B. bei Festgeld, Bausparvertrag oder Kredit; bei Altersvorsorge Rentenbeginn bzw. Ablauf des Vertrags." />
                 </StackPanel>
             </Grid>
 
@@ -107,7 +114,7 @@
 
             <TextBlock Style="{StaticResource FormLabel}" Text="Notizen" />
             <ui:TextBox MinHeight="60" AcceptsReturn="True" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
-                        ToolTip="Eigene Hinweise zum Konto, z. B. Vertragsnummer oder Konditionen. Mehrzeilig." />
+                        ToolTip="Eigene Hinweise zum Konto, z. B. Konditionen oder Ansprechpartner. Mehrzeilig." />
         </StackPanel>
     </DataTemplate>
 
@@ -447,6 +454,72 @@
                                 <Setter TargetName="StateIcon" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                             </DataTrigger>
                         </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </DataTemplate>
+
+    <!--  ===== Standmitteilung (Altersvorsorge) =====  -->
+    <DataTemplate DataType="{x:Type ed:PensionStatementEditorViewModel}">
+        <StackPanel>
+            <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="Wert laut MoneyPenny" />
+                        <TextBlock HorizontalAlignment="Right" FontSize="20" FontWeight="SemiBold" Style="{StaticResource BalanceText}"
+                                   Tag="{Binding CurrentValue}" Text="{Binding CurrentValue, Converter={StaticResource Money}}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding AccountName}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Trage den Wert aus der Standmitteilung deines Anbieters ein. Die Differenz bucht MoneyPenny als Wertentwicklung." />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Datum der Standmitteilung" />
+                    <DatePicker SelectedDate="{Binding Date}" ToolTip="Stichtag, zu dem die Standmitteilung den Wert nennt (nicht das Versanddatum). Eine Mitteilung vom selben Tag wird ersetzt." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FormLabel}" Text="Wert laut Standmitteilung" />
+                    <ui:TextBox FontSize="16" FontWeight="SemiBold" Text="{Binding ValueText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                ToolTip="Aktueller Wert in €, wie ihn die Mitteilung nennt: Vertragsguthaben, bei der Kapitallebensversicherung der Rückkaufswert." />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Margin="0,20,0,8" FontWeight="SemiBold" Text="Bisherige Standmitteilungen"
+                       Visibility="{Binding History.Count, Converter={StaticResource HasValueToVisibility}}" />
+            <ItemsControl ItemsSource="{Binding History}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,6" Padding="12,8" Style="{StaticResource Card}">
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Appearance="Transparent"
+                                           Command="{Binding DataContext.DeleteStatementCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                           CommandParameter="{Binding}" ToolTip="Standmitteilung löschen – die Wertentwicklungen werden neu berechnet">
+                                    <ui:Button.Icon>
+                                        <ui:SymbolIcon Symbol="Delete24" />
+                                    </ui:Button.Icon>
+                                </ui:Button>
+                                <ui:SymbolIcon Margin="0,0,12,0" FontSize="20" Symbol="ShieldCheckmark24" />
+                                <StackPanel>
+                                    <TextBlock>
+                                        <Run Text="{Binding Date, StringFormat={}{0:dd.MM.yyyy}, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text="  Wert " /><Run Text="{Binding Value, Converter={StaticResource Money}, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource Caption}">
+                                        <Run Text="Wertentwicklung " /><Run Text="{Binding Valuation, Converter={StaticResource SignedMoney}, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -1636,22 +1709,28 @@
                 </DockPanel>
 
                 <!--  Ziel  -->
-                <TextBlock Margin="0,16,0,6" FontWeight="SemiBold" Text="Übernehmen als"
-                           Visibility="{Binding ShowsTarget, Converter={StaticResource BoolToVisibility}}" />
-                <Border Padding="12,10" Style="{StaticResource Card}" Visibility="{Binding ShowsTarget, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Margin="0,16,0,6" FontWeight="SemiBold" Text="Übernehmen als" />
+                <Border Padding="12,10" Style="{StaticResource Card}">
                     <StackPanel>
+                        <RadioButton Content="Verknüpfung beibe_halten" GroupName="ReceiptTarget" IsChecked="{Binding KeepLink}"
+                                     ToolTip="Der Bon bleibt an seiner bisherigen Buchung; sie wird nach den Positionen neu aufgeteilt."
+                                     Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVisibility}}" />
                         <RadioButton Content="Passende Buchung nach _Kategorien aufteilen" GroupName="ReceiptTarget" IsChecked="{Binding LinkToTransaction}"
                                      IsEnabled="{Binding HasCandidates}" ToolTip="Die Bankbuchung zu diesem Einkauf wird nach den Kategorien der Artikel aufgeteilt."
                                      ToolTipService.ShowOnDisabled="True" />
                         <ComboBox Margin="28,4,0,6" DisplayMemberPath="Label" IsEnabled="{Binding LinkToTransaction}" ItemsSource="{Binding Candidates}"
                                   SelectedItem="{Binding SelectedCandidate}" Visibility="{Binding HasCandidates, Converter={StaticResource BoolToVisibility}}" />
-                        <TextBlock Margin="28,0,0,6" Style="{StaticResource Caption}" Text="Keine passende Buchung gefunden (gleicher Betrag, bis 5 Tage nach dem Kauf)."
+                        <TextBlock Margin="28,0,0,6" Style="{StaticResource Caption}" Text="Keine passende Buchung gefunden (gleicher Betrag, bis 5 Tage nach dem Kauf; beim selben Händler bis 45 Tage davor)."
                                    Visibility="{Binding HasCandidates, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}" />
-                        <RadioButton Content="Als _Vormerkung anlegen" GroupName="ReceiptTarget" IsChecked="{Binding CreatePending}"
-                                     ToolTip="Legt eine vorgemerkte Ausgabe mit dieser Aufteilung an. Der nächste Kontoauszug bucht sie, Kategorien und Aufteilung bleiben." />
-                        <ComboBox Margin="28,4,0,6" DisplayMemberPath="Name" IsEnabled="{Binding CreatePending}" ItemsSource="{Binding Accounts}"
-                                  SelectedItem="{Binding SelectedAccount}" ToolTip="Konto, von dem der Einkauf abgeht." />
-                        <RadioButton Content="_Nur ablegen (Artikelpreise merken, keine Buchung ändern)" GroupName="ReceiptTarget" IsChecked="{Binding KeepOnly}" />
+                        <TextBlock Margin="28,0,0,6" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding EarlierBookingHint}"
+                                   TextWrapping="Wrap" Visibility="{Binding EarlierBookingHint, Converter={StaticResource HasValueToVisibility}}" />
+                        <StackPanel Visibility="{Binding IsNewReceipt, Converter={StaticResource BoolToVisibility}}">
+                            <RadioButton Content="Als _Vormerkung anlegen" GroupName="ReceiptTarget" IsChecked="{Binding CreatePending}"
+                                         ToolTip="Legt eine vorgemerkte Ausgabe mit dieser Aufteilung an. Der nächste Kontoauszug bucht sie, Kategorien und Aufteilung bleiben." />
+                            <ComboBox Margin="28,4,0,6" DisplayMemberPath="Name" IsEnabled="{Binding CreatePending}" ItemsSource="{Binding Accounts}"
+                                      SelectedItem="{Binding SelectedAccount}" ToolTip="Konto, von dem der Einkauf abgeht." />
+                            <RadioButton Content="_Nur ablegen (Artikelpreise merken, keine Buchung ändern)" GroupName="ReceiptTarget" IsChecked="{Binding KeepOnly}" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

@@ -30,6 +30,17 @@ public class ImportCounterpartIntegrationTests
         02.11.2026;02.11.2026;Musterfirma GmbH;Gutschrift;Bonus;15.000,00;EUR;15.000,00;EUR
         """);
 
+    private static readonly byte[] IngRiesterContribution = Encoding.UTF8.GetBytes(
+        """
+        Umsatzanzeige;Datei erstellt am: 30.11.2026 18:00
+
+        IBAN;DE89 3704 0044 0532 0130 00
+        Kontoname;Extra-Konto
+
+        Buchung;Valuta;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währung;Betrag;Währung
+        30.11.2026;30.11.2026;Beispiel Lebensversicherung AG;Lastschrift;Riester-Beitrag Vertrag RV-2019-4471;900,00;EUR;-100,00;EUR
+        """);
+
     private static ImportService Imports(TestDatabase db) => new(db.Factory, new CsvStatementParser(), new IngAccountStatementReader());
 
     private static async Task<int> CreateAccountAsync(TestDatabase db, string name, AccountType type, string iban)
@@ -80,6 +91,35 @@ public class ImportCounterpartIntegrationTests
         Assert.Equal(new ImportUndoResult(3, 0), await service.UndoAsync(result.BatchId));
         Assert.Empty((await transactions.QueryAsync(new TransactionFilter())).Items);
         Assert.Equal(0m, (await SummaryAsync(db, savings)).Balance);
+    }
+
+    /// <summary>
+    /// Der Beitrag verkleinert die Wertentwicklung zur Standmitteilung; macht man den Import rückgängig, wächst sie wieder,
+    /// und der Vertrag steht weiter auf dem mitgeteilten Wert.
+    /// </summary>
+    [Fact]
+    public async Task UndoingImportedPensionContribution_RecalculatesTheValuation()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var extra = await CreateAccountAsync(db, "Extra-Konto", AccountType.Savings, ExtraIban);
+        var riester = await new AccountService(db.Factory).SaveAsync(new AccountDraft(null, "Riester", null, AccountType.Riester, null,
+            "EUR", 8000m, new DateOnly(2026, 1, 1), null, null, null, null, "RV-2019-4471"));
+        var pension = new PensionService(db.Factory);
+        await pension.RecordStatementAsync(riester, new DateOnly(2026, 12, 31), 8450m);
+        var service = Imports(db);
+
+        var preview = await service.PreviewAsync("r.csv", IngRiesterContribution,
+            (await service.DetectAsync(IngRiesterContribution)).Profile!.Id, extra);
+        var result = await service.ImportAsync(preview, AcceptDefaults(preview), new ImportOptions(false, true));
+
+        Assert.Equal(1, result.CounterpartsCreated);
+        Assert.Equal(350m, Assert.Single(await pension.GetStatementsAsync(riester)).Valuation);
+        Assert.Equal(8450m, (await SummaryAsync(db, riester)).Balance);
+
+        await service.UndoAsync(result.BatchId);
+
+        Assert.Equal(450m, Assert.Single(await pension.GetStatementsAsync(riester)).Valuation);
+        Assert.Equal(8450m, (await SummaryAsync(db, riester)).Balance);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using MoneyPenny.Application.Abstractions;
+using MoneyPenny.Application.Banking;
 using MoneyPenny.Domain.Banking;
 using MoneyPenny.Domain.Categorization;
 using MoneyPenny.Domain.Common;
@@ -154,7 +155,7 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
                 new DateRange(range.From?.AddDays(-CashBookingMatcher.MaxDaysApart), range.To?.AddDays(CashBookingMatcher.MaxDaysApart)), ct),
             Suggester = CategorySuggester.FromHistory(await uow.Transactions.GetCategorizedBookingsAsync(ct)),
             PendingBookings = await uow.Transactions.GetPendingCandidatesAsync(accountId, ct),
-            IbanDetector = new OwnAccountIbanDetector(accounts),
+            TargetDetector = new TransferTargetDetector(accounts),
         };
         return ImportPreviewBuilder.Build(fileName, profileId, statement, context, mapping);
     }
@@ -267,6 +268,10 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
         }
 
         await uow.SaveChangesAsync(ct);
+        if (await PensionService.RefreshValuationsAsync(uow, createdCounterparts.Select(c => c.Booking.AccountId), ct))
+        {
+            await uow.SaveChangesAsync(ct);
+        }
         var transactionIds = created.Concat(createdCounterparts.Select(c => c.Booking)).Select(t => t.Id).Concat(completedDepotBookings).Concat(completedTransferSides).Concat(bookedPending).ToList();
         var unusual = await FindUnusualAsync(uow, created, options.UnusualAmountThreshold, ct);
         var counterpartAccounts = createdCounterparts.Select(c => c.AccountName).Distinct().ToList();
@@ -316,7 +321,7 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
     /// <summary>
     /// Entfernt alle Buchungen und Abgleiche eines Imports. Gegenbuchungen auf anderen Konten, die beim Import
     /// zu Umbuchungen verknüpft wurden, werden wieder zu normalen Buchungen. Vom Import gebuchte Vormerkungen werden
-    /// wieder zu Vormerkungen im Stand vor dem Import.
+    /// wieder zu Vormerkungen im Stand vor dem Import. Berührte Vorsorgeverträge bekommen ihre Wertentwicklung neu berechnet.
     /// </summary>
     public async Task<ImportUndoResult> UndoAsync(int batchId, CancellationToken ct = default)
     {
@@ -327,6 +332,7 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
         var rules = new CategoryRuleEngine(await uow.Rules.GetAllAsync(ct));
 
         var completedTransferSides = transactions.Where(t => WasCompletedBy(batch, t)).ToHashSet();
+        var affectedAccounts = transactions.Select(t => t.AccountId).ToHashSet();
         foreach (var transaction in transactions.Where(t => !completedTransferSides.Contains(t)))
         {
             if (await uow.Transactions.FindTransferByTransactionAsync(transaction.Id, ct) is not { } transfer)
@@ -334,6 +340,7 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
                 continue;
             }
             var other = transfer.OutgoingTransactionId == transaction.Id ? transfer.IncomingTransaction! : transfer.OutgoingTransaction!;
+            affectedAccounts.Add(other.AccountId);
             if (other.ImportBatchId != batchId)
             {
                 other.Kind = TransactionKind.Regular;
@@ -363,6 +370,10 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
         await RestoreOpeningAsync(uow, batch, ct);
         uow.Imports.RemoveBatch(batch);
         await uow.SaveChangesAsync(ct);
+        if (await PensionService.RefreshValuationsAsync(uow, affectedAccounts, ct))
+        {
+            await uow.SaveChangesAsync(ct);
+        }
         var restored = transactions.Count(t => restorePoints.ContainsKey(t.Id));
         return new ImportUndoResult(transactions.Count - restored - completedTransferSides.Count, restored);
     }

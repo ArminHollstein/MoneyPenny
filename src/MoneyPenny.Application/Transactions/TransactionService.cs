@@ -1,4 +1,5 @@
 using MoneyPenny.Application.Abstractions;
+using MoneyPenny.Application.Banking;
 using MoneyPenny.Domain.Banking;
 using MoneyPenny.Domain.Categories;
 using MoneyPenny.Domain.Common;
@@ -189,10 +190,12 @@ public sealed class TransactionService(IUnitOfWorkFactory uowFactory)
         var purpose = draft.Purpose.Trim();
 
         Transfer transfer;
+        var touched = new List<int> { from.Id, to.Id };
         if (draft.TransactionId is { } id)
         {
             transfer = await uow.Transactions.FindTransferByTransactionAsync(id, ct)
                        ?? throw new DomainException("Die Umbuchung existiert nicht mehr.");
+            touched.AddRange([transfer.OutgoingTransaction!.AccountId, transfer.IncomingTransaction!.AccountId]);
             transfer.Update(from, to, draft.Date, draft.Amount, purpose);
         }
         else
@@ -200,8 +203,18 @@ public sealed class TransactionService(IUnitOfWorkFactory uowFactory)
             transfer = Transfer.Create(from, to, draft.Date, draft.Amount, purpose);
             uow.Transactions.AddTransfer(transfer);
         }
-        await uow.SaveChangesAsync(ct);
+        await SaveAndRefreshPensionsAsync(uow, touched, ct);
         return [transfer.OutgoingTransaction!.Id, transfer.IncomingTransaction!.Id];
+    }
+
+    /// <summary>Speichert und rechnet die Wertentwicklung berührter Vorsorgeverträge neu – ein Beitrag hat sich geändert.</summary>
+    private static async Task SaveAndRefreshPensionsAsync(IUnitOfWork uow, IEnumerable<int> accountIds, CancellationToken ct)
+    {
+        await uow.SaveChangesAsync(ct);
+        if (await PensionService.RefreshValuationsAsync(uow, accountIds, ct))
+        {
+            await uow.SaveChangesAsync(ct);
+        }
     }
 
     /// <summary>Löscht eine Buchung; bei Umbuchungen auch die Gegenbuchung.</summary>
@@ -212,17 +225,24 @@ public sealed class TransactionService(IUnitOfWorkFactory uowFactory)
         {
             throw new DomainException("Diese Buchung gehört zu einer Depot-Transaktion und wird mit ihr im Depot gelöscht.");
         }
+        if (await uow.Transactions.FindAsync(id, ct) is { Kind: TransactionKind.Valuation })
+        {
+            throw new DomainException("Eine Wertentwicklung ergibt sich aus der Standmitteilung – dort ändern oder löschen.");
+        }
+        var touched = new List<int>();
         if (await uow.Transactions.FindTransferByTransactionAsync(id, ct) is { } transfer)
         {
+            touched.AddRange([transfer.OutgoingTransaction!.AccountId, transfer.IncomingTransaction!.AccountId]);
             uow.Transactions.RemoveTransfer(transfer);
             uow.Transactions.Remove(transfer.OutgoingTransaction!);
             uow.Transactions.Remove(transfer.IncomingTransaction!);
         }
         else if (await uow.Transactions.FindAsync(id, ct) is { } transaction)
         {
+            touched.Add(transaction.AccountId);
             uow.Transactions.Remove(transaction);
         }
-        await uow.SaveChangesAsync(ct);
+        await SaveAndRefreshPensionsAsync(uow, touched, ct);
     }
 
     /// <summary>Wendet die Regeln auf alle unkategorisierten Buchungen an und liefert die kategorisierten Buchungen.</summary>

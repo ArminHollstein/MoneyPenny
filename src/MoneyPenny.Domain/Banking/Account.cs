@@ -22,6 +22,9 @@ public class Account : Entity
     public string? Color { get; set; }
     public string? Notes { get; set; }
 
+    /// <summary>Vertragsnummer eines Vorsorgevertrags; steht sie im Verwendungszweck, ist die Buchung ein Beitrag dazu.</summary>
+    public string? ContractNumber { get; set; }
+
     public bool IsLiability => Type.IsLiability();
 
     /// <summary>Buchungen vor dem Anfangsdatum gelten als im Anfangssaldo enthalten und zählen nicht zum Kontostand.</summary>

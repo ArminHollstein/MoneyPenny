@@ -159,7 +159,7 @@ public class SearchCompletionTests
     [Fact]
     public void Feste_Werte_je_Feld()
     {
-        Assert.Equal(["ein", "aus", "umb", "wp"], Values("art:¦"));
+        Assert.Equal(["ein", "aus", "umb", "wp", "wert"], Values("art:¦"));
         Assert.Equal(["fix", "var"], Values("kosten:¦"));
         Assert.Equal(["ja", "nein"], Values("aufgeteilt:¦"));
         Assert.Equal(["ja", "nein"], Values("bon:¦"));
@@ -205,7 +205,7 @@ public class SearchCompletionTests
     public void Ohne_Daten_nur_feste_Werte()
     {
         Assert.Empty(SearchCompletion.Suggest("k:", 2).Items);
-        Assert.Equal(4, SearchCompletion.Suggest("art:", 4).Items.Count);
+        Assert.Equal(5, SearchCompletion.Suggest("art:", 4).Items.Count);
     }
 
     [Fact]

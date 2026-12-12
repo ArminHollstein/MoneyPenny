@@ -15,7 +15,9 @@ internal sealed class WealthTools(DatabaseAccess database, WealthReportService w
                  + "Depot die Stände und die Verlaufspunkte des Nettovermögens (höchstens 36). Anfang ist der Vortag von from. "
                  + "Ohne from: zwölf Monate bis to. Wertpapiere des Endstands gibt es zusätzlich nach Anlageklasse (Equities, "
                  + "Bonds, RealEstate, Commodities, MoneyMarket, Mixed). Mit account nur dieses Konto und die darüber "
-                 + "abgerechneten Depots. Der Wert eines Depots ist sein Marktwert.")]
+                 + "abgerechneten Depots. Der Wert eines Depots ist sein Marktwert. Verträge der Altersvorsorge (IsPension) "
+                 + "zählen immer zum Nettovermögen, ihr Endstand steht zusätzlich in PensionValue; sie sind bis zur Rente "
+                 + "gebunden und wachsen außer durch Beiträge nur mit jeder Standmitteilung des Anbieters (Wertentwicklung).")]
     public async Task<WealthOverview> WealthReport(
         [Description("Erster Tag, Format JJJJ-MM-TT.")] DateOnly? from = null,
         [Description("Letzter Tag, Format JJJJ-MM-TT; nicht in der Zukunft (Standard: heute).")] DateOnly? to = null,

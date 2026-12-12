@@ -48,6 +48,8 @@ public sealed class TransactionListItemMapper(CategoryHierarchy categories)
             runningBalance, t.CounterpartyIban, t.BookingText, t.IsPending, t.Account?.IsBeforeOpening(t.BookingDate) ?? false);
     }
 
+    public const string ValuationText = "Wertentwicklung";
+
     private (string Text, string? Color) DescribeCategory(Transaction t)
     {
         if (t.Kind == TransactionKind.Transfer)
@@ -57,6 +59,10 @@ public sealed class TransactionListItemMapper(CategoryHierarchy categories)
         if (t.Kind == TransactionKind.SecurityTrade)
         {
             return ("Wertpapierhandel", null);
+        }
+        if (t.Kind == TransactionKind.Valuation)
+        {
+            return (ValuationText, null);
         }
         if (t.IsSplit)
         {

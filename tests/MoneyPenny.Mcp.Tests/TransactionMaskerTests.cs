@@ -22,6 +22,40 @@ public sealed class TransactionMaskerTests
         new(id, 10, "Girokonto", new DateOnly(2026, 11, 3), new DateOnly(2026, 11, 4), counterparty, purpose, notes,
             -89.90m, kind, "Wohnen › Strom", "#336699", true, false, ["Fix"], 1234.56m, iban, bookingText);
 
+    private static TransactionMasker MaskerWithContract(string contractNumber)
+    {
+        var contracts = new KnownContractNumbers(null!);
+        contracts.Set([contractNumber]);
+        return new TransactionMasker(CounterpartyClassifier.CreateDefault(), new PseudonymRegistry(), contracts);
+    }
+
+    [Theory]
+    [InlineData("Riester-Beitrag Vertrag RV-2019-4471 12/2026", "Riester-Beitrag Vertrag [Vertrag] 12/2026")]
+    [InlineData("Beitrag RV 2019 4471", "Beitrag [Vertrag]")]
+    [InlineData("rv20194471 Dezember", "[Vertrag] Dezember")]
+    public void ContractNumber_IsReplaced_InAnySpelling(string purpose, string expected)
+    {
+        var masked = MaskerWithContract("RV-2019-4471").Mask(Item("Beispiel Lebensversicherung AG", purpose, kind: TransactionKind.Transfer));
+
+        Assert.Equal(expected, masked.Purpose);
+    }
+
+    [Fact]
+    public void ContractNumber_InsideALongerNumber_IsNoContract()
+    {
+        var masked = MaskerWithContract("RV-2019-4471").Mask(Item("Beispiel AG", "Ref XRV20194471"));
+
+        Assert.DoesNotContain(KnownContractNumbers.Placeholder, masked.Purpose);
+    }
+
+    [Fact]
+    public void ContractNumber_InTheCounterparty_IsReplaced()
+    {
+        var masked = MaskerWithContract("LV-88-1234").Mask(Item("Lebensversicherung LV-88-1234", kind: TransactionKind.Transfer));
+
+        Assert.Equal("Lebensversicherung [Vertrag]", masked.Counterparty);
+    }
+
     [Fact]
     public void Company_KeepsItsName_AndAmountDateCategoryAccountStayUnchanged()
     {

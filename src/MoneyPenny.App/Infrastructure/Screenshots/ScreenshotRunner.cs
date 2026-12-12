@@ -11,6 +11,7 @@ using MoneyPenny.App.Views;
 using MoneyPenny.App.Views.Pages;
 using MoneyPenny.Application.Banking;
 using MoneyPenny.Application.Transactions;
+using MoneyPenny.Domain.Banking;
 using MoneyPenny.Domain.Transactions;
 using MoneyPenny.Platform.Security;
 using Wpf.Ui;
@@ -107,6 +108,11 @@ public sealed class ScreenshotRunner(IServiceProvider services, MainWindow main,
         if (accounts.Count > 0)
         {
             await EditorAsync<AccountEditorViewModel>("dialog-konto", e => e.InitializeAsync(accounts[0].Account.Id));
+        }
+        if (accounts.FirstOrDefault(a => a.Account.Type.IsPension()) is { } pension)
+        {
+            await EditorAsync<PensionStatementEditorViewModel>("dialog-standmitteilung",
+                e => e.InitializeAsync(pension.Account.Id, pension.Account.Name, pension.Balance));
         }
         await EditorAsync<RuleEditorViewModel>("dialog-regel", e => e.InitializeAsync(null, null));
         await EditorAsync<BudgetEditorViewModel>("dialog-budget", e => e.InitializeAsync(null, DateOnly.FromDateTime(DateTime.Today)));

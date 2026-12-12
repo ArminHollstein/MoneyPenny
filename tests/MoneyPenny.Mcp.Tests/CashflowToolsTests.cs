@@ -66,6 +66,23 @@ public sealed class CashflowToolsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PensionContributionAndValuation_ChangeNeitherIncomeNorExpenses()
+    {
+        var before = (await CreateTools().CashflowReport()).Total;
+        var factory = _database.Writer.GetRequiredService<IUnitOfWorkFactory>();
+        var giro = (await new AccountService(factory).GetAllAsync(includeArchived: false)).Single(a => a.Name == "Girokonto").Id;
+        var riester = await new AccountService(factory).SaveAsync(new AccountDraft(null, "Riester", null, AccountType.Riester, null,
+            "EUR", 8000m, new DateOnly(2024, 1, 1), null, null, null, null, "RV-2019-4471"));
+        await new TransactionService(factory).SaveTransferAsync(
+            new TransferDraft(null, giro, riester, new DateOnly(2026, 11, 1), 100m, "Riester-Beitrag Vertrag RV-2019-4471"));
+        await new PensionService(factory).RecordStatementAsync(riester, new DateOnly(2026, 11, 2), 8450m);
+
+        var after = (await CreateTools().CashflowReport()).Total;
+
+        Assert.Equal(before, after);
+    }
+
+    [Fact]
     public async Task WithoutDates_CoversTwelveCalendarMonths_WithTotals()
     {
         var result = await CreateTools().CashflowReport();

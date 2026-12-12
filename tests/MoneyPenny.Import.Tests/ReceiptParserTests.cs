@@ -315,6 +315,26 @@ public class ReceiptParserTests
     }
 
     [Fact]
+    public void Date_PrefersTseTimestamp_InGermanTime_OverPrintedDateAndAdvertising()
+    {
+        // Aufbau wie bei Lidl: TSE-Zeitstempel in UTC, Kaufzeit (hier falsch gelesen) und darunter Werbung mit Zeitspanne.
+        var draft = Parse("LIDL", "Milch|1,09 A", "Zu zahlen|1,09",
+            "2026-11-07T23:30:12.000Z", "2026-11-07T23:30:20.000Z", "0815 123456/78 07.1l.26 00:30",
+            "Großer Musterverkauf vom 30.11. bis 05.12.2026");
+
+        Assert.Equal(new DateOnly(2026, 11, 8), draft.PurchaseDate);
+    }
+
+    [Theory]
+    [InlineData("Aktion vom 30.11. bis 05.12.2026")]
+    [InlineData("Gültig bis 31.12.2026")]
+    public void Date_IgnoresDateRanges(string advertising)
+    {
+        Assert.Equal(new DateOnly(2026, 11, 7), Parse("ALDI", "Milch|1,09", "Summe|1,09", "07.11.26", advertising).PurchaseDate);
+        Assert.Null(Parse("ALDI", "Milch|1,09", "Summe|1,09", advertising).PurchaseDate);
+    }
+
+    [Fact]
     public void Date_DoesNotMistakeAmountsForDates()
     {
         Assert.Null(Parse("ALDI", "Milch|1,09", "Summe|1,09", "12,34 5,67").PurchaseDate);

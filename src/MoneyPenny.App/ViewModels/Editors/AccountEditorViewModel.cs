@@ -24,7 +24,8 @@ public sealed partial class AccountEditorViewModel(AccountService accounts, Bank
     public partial string Name { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowInterest), nameof(ShowMaturity), nameof(OpeningBalanceHint))]
+    [NotifyPropertyChangedFor(nameof(ShowInterest), nameof(ShowMaturity), nameof(OpeningBalanceHint), nameof(IsPension),
+        nameof(ShowIban), nameof(BankLabel), nameof(MaturityLabel), nameof(OpeningDateLabel))]
     public partial Option<AccountType> SelectedType { get; set; } = null!;
 
     [ObservableProperty]
@@ -32,6 +33,9 @@ public sealed partial class AccountEditorViewModel(AccountService accounts, Bank
 
     [ObservableProperty]
     public partial string? Iban { get; set; }
+
+    [ObservableProperty]
+    public partial string? ContractNumber { get; set; }
 
     [ObservableProperty]
     public partial string Currency { get; set; } = "EUR";
@@ -57,9 +61,28 @@ public sealed partial class AccountEditorViewModel(AccountService accounts, Bank
     public bool ShowInterest => SelectedType.Value.HasInterest();
     public bool ShowMaturity => SelectedType.Value.HasMaturity();
 
-    public string OpeningBalanceHint => SelectedType.Value.IsLiability()
-        ? "Offene Restschuld als negativen Betrag eintragen, z. B. -15.000,00."
-        : "Kontostand zu Beginn des Anfangsdatums laut Kontoauszug.";
+    /// <summary>Altersvorsorge: Vertragsnummer statt IBAN, Anbieter statt Bank, Rentenbeginn statt Fälligkeit.</summary>
+    public bool IsPension => SelectedType.Value.IsPension();
+    public bool ShowIban => !IsPension;
+    public string BankLabel => IsPension ? "Anbieter (optional)" : "Bank";
+    public string MaturityLabel => IsPension ? "Rentenbeginn / Ablauf" : "Fällig am";
+    public string OpeningDateLabel => IsPension ? "Vertragsbeginn" : "Anfangsdatum";
+
+    public string OpeningBalanceHint => SelectedType.Value switch
+    {
+        var t when t.IsLiability() => "Offene Restschuld als negativen Betrag eintragen, z. B. -15.000,00.",
+        var t when t.IsPension() => "Wert laut Standmitteilung zum Vertragsbeginn bzw. Anfangsdatum. Spätere Stände über „Stand erfassen“ auf der Kontokarte.",
+        _ => "Kontostand zu Beginn des Anfangsdatums laut Kontoauszug.",
+    };
+
+    /// <summary>Ein neuer Vorsorgevertrag läuft meist über eine Versicherung, nicht über eine der Banken.</summary>
+    partial void OnSelectedTypeChanged(Option<AccountType> oldValue, Option<AccountType> newValue)
+    {
+        if (_id is null && oldValue is not null && newValue.Value.IsPension() && !oldValue.Value.IsPension() && Banks.Count > 0)
+        {
+            SelectedBank = Banks[0];
+        }
+    }
 
     public async Task InitializeAsync(int? accountId)
     {
@@ -76,6 +99,7 @@ public sealed partial class AccountEditorViewModel(AccountService accounts, Bank
             SelectedType = Types.First(t => t.Value == account.Type);
             SelectedBank = Banks.First(b => b.Value == account.BankId);
             Iban = Domain.Banking.Iban.Format(account.Iban);
+            ContractNumber = account.ContractNumber;
             Currency = account.Currency;
             OpeningBalanceText = AmountParser.Format(account.OpeningBalance);
             OpeningDate = account.OpeningDate.ToDateTime();
@@ -100,8 +124,9 @@ public sealed partial class AccountEditorViewModel(AccountService accounts, Bank
         }
 
         await accounts.SaveAsync(new AccountDraft(
-            _id, Name, SelectedBank?.Value, SelectedType.Value, Iban, Currency, opening,
+            _id, Name, SelectedBank?.Value, SelectedType.Value, IsPension ? null : Iban, Currency, opening,
             OpeningDate.ToDateOnly() ?? throw new DomainException("Bitte ein Anfangsdatum angeben."),
-            interest, ShowMaturity ? MaturityDate.ToDateOnly() : null, SelectedColor, Notes));
+            interest, ShowMaturity ? MaturityDate.ToDateOnly() : null, SelectedColor, Notes,
+            IsPension ? ContractNumber : null));
     }
 }

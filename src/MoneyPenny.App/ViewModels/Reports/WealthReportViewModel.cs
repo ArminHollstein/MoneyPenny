@@ -285,11 +285,14 @@ public sealed partial class WealthReportViewModel(WealthReportService reports, C
         AllocationSeries = _highlighter.Build(rows, r => Charts.Slice(r.Name, r.Value, r.Color));
     }
 
-    /// <summary>Konten als Liquidität bzw. Sparanlagen, Wertpapiere nach ihrer Anlageklasse.</summary>
+    /// <summary>Konten als Liquidität, Sparanlagen bzw. Altersvorsorge, Wertpapiere nach ihrer Anlageklasse.</summary>
+    private const string PensionGroup = "Altersvorsorge";
+
     private static IEnumerable<Slice> ByAssetClass(IReadOnlyList<WealthSeries> assets, WealthReport report)
     {
         var accounts = assets.Where(s => !s.IsDepot)
-            .GroupBy(s => s.AccountType is AccountType.FixedDeposit or AccountType.SavingsBook or AccountType.BuildingSavings
+            .GroupBy(s => s.AccountType is { } type && type.IsPension() ? PensionGroup
+                : s.AccountType is AccountType.FixedDeposit or AccountType.SavingsBook or AccountType.BuildingSavings
                     or AccountType.CapitalFormingSavings
                 ? "Festgeld & Sparverträge"
                 : "Liquidität")

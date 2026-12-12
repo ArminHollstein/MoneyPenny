@@ -91,6 +91,10 @@
                                     <TextBlock FontSize="12" Foreground="#BBFFFFFF" Text="Verbindlichkeiten" />
                                     <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="White" Text="{Binding Liabilities, Converter={StaticResource Money}}" />
                                 </StackPanel>
+                                <StackPanel Margin="32,0,0,0" Visibility="{Binding Pension, Converter={StaticResource HasValueToVisibility}}">
+                                    <TextBlock FontSize="12" Foreground="#BBFFFFFF" Text="{Binding PensionLabel}" />
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="White" Text="{Binding Pension, Converter={StaticResource Money}}" />
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
                     </Grid>

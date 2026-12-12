@@ -185,6 +185,67 @@ public class ReceiptServiceTests
     }
 
     [Fact]
+    public async Task Prepare_OffersEarlierBookingAtSameMerchant_ButNotOtherMerchantsOrPending()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var account = await db.CreateAccountAsync();
+        var earlier = await BookAsync(db, account, Day.AddDays(-25), -6.52m, "VISA MUSTERLADEN SAGT DANKE");
+        await BookAsync(db, account, Day.AddDays(-20), -6.52m, "Anderer Markt");
+        await BookAsync(db, account, Day.AddDays(-60), -6.52m, "Musterladen");
+
+        var candidates = (await Service(db).PrepareAsync(Photo)).Candidates;
+
+        var only = Assert.Single(candidates);
+        Assert.Equal((earlier, true), (only.TransactionId, only.IsEarlier));
+    }
+
+    [Fact]
+    public async Task Update_RelinkFromOwnPending_DeletesPendingAndSplitsBankBooking()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var (food, _) = await CategoriesAsync(db);
+        var account = await db.CreateAccountAsync();
+        var bank = await BookAsync(db, account, Day.AddDays(-25), -6.52m, "VISA MUSTERLADEN SAGT DANKE");
+        var service = Service(db);
+        var proposal = await service.PrepareAsync(Photo);
+        var items = proposal.Items.Select(i => new ReceiptItemInput(i.Draft.Text, i.Draft.Amount, null, i.ArticleName, food)).ToList();
+        var saved = await service.SaveAsync(Input(proposal, new ReceiptTarget.CreatePending(account)) with { Items = items }, Photo);
+
+        var stored = (await service.LoadAsync(saved.ReceiptId)).Proposal.Items
+            .Select(i => new ReceiptItemInput(i.Draft.Text, i.Draft.Amount, i.ArticleId, i.ArticleName, i.CategoryId)).ToList();
+        var result = await service.UpdateAsync(saved.ReceiptId,
+            new ReceiptInput("Musterladen", Day.AddDays(-25), 6.52m, stored, new ReceiptTarget.LinkTransaction(bank)));
+
+        Assert.True(result.RemovedPending);
+        await using var uow = db.Factory.Create();
+        Assert.Null(await uow.Transactions.FindAsync(saved.TransactionId!.Value));
+        var booked = (await uow.Transactions.FindAsync(bank))!;
+        Assert.Equal(((int?)food, -6.52m), (booked.SingleCategoryId, booked.Amount));
+        Assert.Equal(bank, (await uow.Receipts.FindAsync(saved.ReceiptId))!.TransactionId);
+    }
+
+    [Fact]
+    public async Task Update_RelinkFromBankBooking_KeepsPreviousBooking()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var account = await db.CreateAccountAsync();
+        var first = await BookAsync(db, account, Day, -6.52m, "Musterladen");
+        var second = await BookAsync(db, account, Day.AddDays(1), -6.52m, "Musterladen");
+        var service = Service(db);
+        var proposal = await service.PrepareAsync(Photo);
+        var saved = await service.SaveAsync(Input(proposal, new ReceiptTarget.LinkTransaction(first)), Photo);
+        var stored = (await service.LoadAsync(saved.ReceiptId)).Proposal.Items
+            .Select(i => new ReceiptItemInput(i.Draft.Text, i.Draft.Amount, i.ArticleId, i.ArticleName, i.CategoryId)).ToList();
+
+        var result = await service.UpdateAsync(saved.ReceiptId, new ReceiptInput("Musterladen", Day, 6.52m, stored, new ReceiptTarget.LinkTransaction(second)));
+
+        Assert.False(result.RemovedPending);
+        await using var uow = db.Factory.Create();
+        Assert.NotNull(await uow.Transactions.FindAsync(first));
+        Assert.Equal(second, (await uow.Receipts.FindAsync(saved.ReceiptId))!.TransactionId);
+    }
+
+    [Fact]
     public async Task Save_CreatePending_BooksALaterBankImportOntoIt()
     {
         await using var db = await TestDatabase.CreateAsync();

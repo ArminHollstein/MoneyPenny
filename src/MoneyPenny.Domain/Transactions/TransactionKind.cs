@@ -10,4 +10,10 @@ public enum TransactionKind
 
     /// <summary>Kauf/Verkauf von Wertpapieren über das Verrechnungskonto – Vermögenstausch, neutral.</summary>
     SecurityTrade,
+
+    /// <summary>
+    /// Wertentwicklung eines Vertrags laut Standmitteilung (Erträge, Zulagen, Beiträge des Arbeitgebers): ändert den Kontostand,
+    /// ist aber weder Einnahme noch Ausgabe und keine Umbuchung.
+    /// </summary>
+    Valuation,
 }
