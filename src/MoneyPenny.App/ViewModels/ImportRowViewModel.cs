@@ -21,7 +21,7 @@ public sealed partial class ImportRowViewModel : ObservableObject
         IsSelected = row.SelectedByDefault;
         SelectedCategory = category;
         LinkTransfer = row.Transfer is not null || row.Counterpart is not null;
-        BookPending = row.Pending is not null;
+        BookPending = row.Pending is { IsLate: false };
     }
 
     public ImportPreviewRow Row { get; }
@@ -47,12 +47,21 @@ public sealed partial class ImportRowViewModel : ObservableObject
         ImportRowStatus.DepotBooking => "Gehört zu einer schon erfassten Depot-Transaktion – deren Buchung übernimmt Datum und Texte der Bank, statt doppelt angelegt zu werden.",
         ImportRowStatus.TransferSide => "Gehört zu einer schon erfassten Umbuchung (von Hand angelegt oder als Gegenbuchung) – sie übernimmt Datum und Texte der Bank, statt doppelt angelegt zu werden. Die Verknüpfung bleibt.",
         ImportRowStatus.New when BookPending => PendingHint,
+        ImportRowStatus.New when Row.Pending is { IsLate: true } => LatePendingHint,
         _ => Row.RuleName is { } rule ? $"Kategorie per Regel „{rule}“" : HistoryHint,
     };
 
-    private string PendingHint => Row.Pending is { Deviation: not 0 } p
-        ? $"Betrag weicht um {MoneyFormat.Format(p.Deviation, signed: true)} von der Vormerkung ab – bei einer Aufteilung kommt die Differenz in eine eigene Zeile ohne Kategorie."
-        : "Kategorie, Aufteilung, Notiz und Tags der Vormerkung bleiben erhalten.";
+    private string PendingHint => (Row.Pending, LinkTransfer) switch
+    {
+        (_, true) => "Die Vormerkung wird gebucht und zur Umbuchung – ihre Kategorie entfällt, Notiz und Tags bleiben.",
+        ({ Deviation: not 0 } p, _) => $"Betrag weicht um {MoneyFormat.Format(p.Deviation, signed: true)} von der Vormerkung ab – bei einer Aufteilung kommt die Differenz in eine eigene Zeile ohne Kategorie.",
+        _ => "Kategorie, Aufteilung, Notiz und Tags der Vormerkung bleiben erhalten.",
+    };
+
+    private string LatePendingHint =>
+        $"Gleicher Betrag und gleiche Gegenseite, aber {DaysAfterPending} Tage nach der Vormerkung – Haken setzen, wenn es dieselbe Zahlung ist.";
+
+    private int DaysAfterPending => Row.Pending is { } p ? Row.BookingDate.DayNumber - p.BookingDate.DayNumber : 0;
 
     /// <summary>Kategorie ist nur ein Vorschlag aus dem Verlauf (keine Regel) – der Nutzer prüft sie vor dem Übernehmen.</summary>
     public bool IsHistorySuggestion => Row.HistorySuggestion is not null;
@@ -75,9 +84,18 @@ public sealed partial class ImportRowViewModel : ObservableObject
           "werden als Umbuchung verknüpft – sie zählen weder als Einnahme noch als Ausgabe. „Rückgängig“ entfernt sie wieder."
         : "Die Gegenbuchung existiert schon auf dem anderen eigenen Konto. Mit Haken werden beide als Umbuchung verknüpft und zählen weder als Einnahme noch als Ausgabe.";
 
-    public string? PendingText => Row.Pending is { } p
-        ? $"Bucht Vormerkung „{p.Counterparty}“ vom {p.BookingDate:dd.MM.} ({MoneyFormat.Format(p.Amount, signed: true)})"
-        : null;
+    public string? PendingText => Row.Pending switch
+    {
+        { IsLate: true } p => $"Bucht vermutlich Vormerkung „{p.Counterparty}“ vom {p.BookingDate:dd.MM.} ({MoneyFormat.Format(p.Amount, signed: true)}, {DaysAfterPending} Tage später)",
+        { } p => $"Bucht Vormerkung „{p.Counterparty}“ vom {p.BookingDate:dd.MM.} ({MoneyFormat.Format(p.Amount, signed: true)})",
+        _ => null,
+    };
+
+    public string PendingToolTip => Row.Pending is { IsLate: true }
+        ? "Die Bank hat erst nach dem üblichen Zeitraum gebucht – deshalb ohne Haken. Mit Haken wird die Vormerkung gebucht, ohne Haken wird " +
+          "eine neue Buchung angelegt und die Vormerkung bleibt stehen."
+        : "Diese Bankbuchung gehört zu einer Vormerkung. Mit Haken wird die Vormerkung gebucht und behält Kategorie, Aufteilung, Notiz und Tags " +
+          "(bei einer Umbuchung nur Notiz und Tags). Ohne Haken wird eine neue Buchung angelegt und die Vormerkung bleibt stehen.";
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
@@ -86,7 +104,7 @@ public sealed partial class ImportRowViewModel : ObservableObject
     public partial CategoryOption? SelectedCategory { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowCategory))]
+    [NotifyPropertyChangedFor(nameof(ShowCategory), nameof(Hint))]
     public partial bool LinkTransfer { get; set; }
 
     /// <summary>Haken weg: Die Zeile wird eine neue Buchung, die Vormerkung bleibt stehen.</summary>

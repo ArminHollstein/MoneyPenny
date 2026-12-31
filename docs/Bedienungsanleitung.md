@@ -322,6 +322,14 @@ Passend ist eine Bankzeile mit gleichem Vorzeichen, gebucht höchstens 1 Tag vor
 entweder mit genau gleichem Betrag oder – bei gleichem Empfänger – mit bis zu 10 % (höchstens 5 €) Abweichung, etwa durch
 Trinkgeld. Weicht der Betrag einer aufgeteilten Vormerkung ab, kommt die Differenz in eine eigene Zeile ohne Kategorie.
 
+Bucht die Bank später – etwa eine Zusatzzahlung, die erst zum Monatsende abgeht –, bietet die Vorschau die Vormerkung bis
+45 Tage danach noch an, wenn Betrag und Empfänger genau passen: als **Bucht vermutlich Vormerkung … (n Tage später)**,
+aber **ohne Haken**. Setze ihn, wenn es dieselbe Zahlung ist.
+
+Geht die Bankzeile an ein eigenes Konto (IBAN oder Vertragsnummer erkannt, siehe [Umbuchungen](#umbuchungen)), wird die
+gebuchte Vormerkung zugleich zur **Umbuchung**: Ihre Kategorie entfällt, Notiz und Tags bleiben. **Import rückgängig**
+stellt sie wieder als Vormerkung mit Kategorie her.
+
 Reicht ein Import mehr als 10 Tage über eine Vormerkung hinaus, ohne sie zu buchen, meldet die Glocke beim Start und nach
 jedem Import **Vormerkungen nicht gebucht**. Dann war es vielleicht bar bezahlt oder storniert: **Vorgemerkt** ausschalten
 oder die Buchung löschen. Bei Konten ohne Import (z. B. Bargeld) gibt es diesen Hinweis nicht. Importierte Buchungen
@@ -329,8 +337,8 @@ lassen sich nicht vormerken.
 
 ### Kassenbons
 
-Ein Kassenbon teilt eine Bankbuchung nach Kategorien auf – der Wocheneinkauf zählt dann zum Teil als Lebensmittel, zum Teil
-als Drogerie – und merkt sich, was du zu welchem Preis gekauft hast. Alles bleibt auf diesem Rechner: Der Text wird mit der
+Ein Kassenbon teilt eine Bankbuchung in seine Positionen auf – eine Zeile je Artikel mit dessen Kategorie, der Wocheneinkauf
+zählt dann zum Teil als Lebensmittel, zum Teil als Drogerie – und merkt sich, was du zu welchem Preis gekauft hast. Alles bleibt auf diesem Rechner: Der Text wird mit der
 in Windows eingebauten Texterkennung gelesen, nichts wird hochgeladen.
 
 | Weg | So geht's |
@@ -347,13 +355,30 @@ in Windows eingebauten Texterkennung gelesen, nichts wird hochgeladen.
 | Bitte prüfen | Hinweise, z. B. wenn die Positionen nicht die Summe ergeben, ein Preis nicht lesbar war oder dieselbe Datei schon übernommen wurde |
 | Positionen | Text auf dem Bon, **Artikel**, **Kategorie**, **Menge**, **Einzelpreis** und Betrag; unsichere Zeilen sind gelb. Ein Hinweis sagt, woher die Kategorie kommt („Bekannter Artikel“, „Übliche Kategorie bei …“). Mit Menge und Einzelpreis rechnet der Dialog den Betrag aus (3 × 1,99 = 5,97); danach lässt er sich noch überschreiben. **Rabattzeilen** sind eingerückt, siehe unten |
 | Summenkontrolle | „Positionen … · Bon … ✓“ – grün, wenn alles aufgeht |
-| Übernehmen als | **Passende Buchung aufteilen** (gleicher Betrag, bis 5 Tage nach dem Kauf), **als Vormerkung anlegen** (der nächste Kontoauszug bucht sie) oder **nur ablegen**. Änderst du Kaufdatum oder Summe, sucht der Dialog neu. Wurde beim selben Händler bis 45 Tage vorher schon genau dieser Betrag gebucht, bietet er die Buchung mit an und warnt: vermutlich derselbe Einkauf, eine Vormerkung zählte ihn doppelt |
+| Übernehmen als | **Passende Buchung aufteilen** (gleicher Betrag, bis 5 Tage nach dem Kauf), oder **als Vormerkung anlegen** (der nächste Kontoauszug bucht sie). Ein Bon gehört immer zu einer Buchung. Änderst du Kaufdatum oder Summe, sucht der Dialog neu. Wurde beim selben Händler bis 45 Tage vorher schon genau dieser Betrag gebucht, bietet er die Buchung mit an und warnt: vermutlich derselbe Einkauf, eine Vormerkung zählte ihn doppelt |
 
-Die Kategorie einer Position ist immer die ihres Artikels – wählst du sie, gilt sie auch für künftige Käufe. Ein bekannter
-Artikel bleibt verknüpft, solange du seinen Namen nicht änderst. Pfand ist eine eigene Position. Steht auf dem Bon
+Die Kategorie einer Position ist immer die ihres Artikels – wählst du sie, gilt sie auch für künftige Käufe. Den Artikelnamen
+darfst du lesbar machen („Tide Matjes Tomate & Apfel“ statt „Tide Matjes Tom&Apf“): Künftige Bons erkennen den Artikel
+weiter am Text auf dem Bon. Bei einem bekannten Artikel **benennt ein neuer Name ihn um** – auf allen Bons und in allen
+Zeilen dieses Bons; der Hinweis unter dem Namen sagt das an. Tippst du den Namen eines anderen Artikels dieses Händlers ein,
+gehört die Position zu ihm – und er **merkt sich den Bontext**: Der nächste Bon mit diesem Text schlägt ihn direkt vor, auch
+wenn es den früher angelegten Artikel noch gibt. Es gilt immer deine letzte Zuordnung. Pfand ist eine eigene Position. Steht auf dem Bon
 „1,99 € x 3“, „3 x 1,99“ oder „0,55 x 4“, übernimmt MoneyPenny Menge und Einzelpreis und lässt diesen Teil aus dem
 Artikelnamen weg. Der Preisverlauf eines Artikels nutzt den Einzelpreis. Weicht die Bankbuchung vom Bon ab (Trinkgeld, nicht
 erkannte Zeile), kommt die Differenz in eine Zeile ohne Kategorie.
+
+**Ähnliche Artikel:** Ist eine Position neu, gibt es beim selben Händler aber einen Artikel mit **ähnlichem** Bontext, steht
+unter dem Artikelnamen **Ähnlich: „…“ – übernehmen**. Ein Klick ordnet die Position diesem Artikel zu (mit Name und Kategorie),
+und er erkennt den Bontext künftig. Ohne Klick entsteht ein neuer Artikel. Als ähnlich gilt:
+
+| Fall | Beispiel |
+|---|---|
+| gleich bis auf Leerzeichen | „H-MILCH“ ↔ „HMILCH“ |
+| ein Wort abgekürzt (mindestens zwei Drittel davon) | „BIO TOMATENM.“ ↔ „BIO TOMATENMARK“ |
+| wenige Buchstaben anders, gleicher Wortanfang (Lesefehler) | „APFEL GRON“ ↔ „APFEL GRÜN“ |
+
+Nie ähnlich sind Texte mit anderen Zahlen („MILCH 1,5%“ ↔ „MILCH 3,5%“), andere Wörter („APFEL ROT“ ↔ „APFEL GRÜN“,
+„BUTTER“ ↔ „BUTTERMILCH“) und sehr kurze Texte. Automatisch zugeordnet wird nie – nur vorgeschlagen.
 
 **Rabatte** („Preisvorteil“, „Lidl Plus Rabatt“, „Coupon“ …) sind eigene, eingerückte Positionen wie auf dem Papierbon. Sie
 haben keinen Artikel und zählen zur Kategorie der Position darüber – der Dialog zeigt sie als „Wie darüber: …“. Die Artikelzeile
@@ -361,10 +386,13 @@ behält so ihren regulären Preis (für den Preisverlauf), die Ausgaben des Arti
 geirrt, schaltet das **Etikett-Symbol** einer Zeile zwischen Artikel und Rabatt um. Bei Bons aus älteren Versionen ist der
 Rabatt noch im Preis der Position abgezogen.
 
-Im **Buchungsdialog** zeigt eine Karte den verknüpften Bon. **Bon anzeigen** öffnet ihn mit Bild zum Ändern – die Buchung
-wird dann neu aufgeteilt; **Bon lösen** hebt die Verknüpfung auf, die Aufteilung bleibt. Hängt der Bon an der falschen Buchung, wählst du im Bon unter
+Im **Buchungsdialog** zeigt eine Karte den verknüpften Bon. Darunter steht je Bon-Position eine Zeile: groß der Artikel,
+klein seine Kategorie, Rabatte als eigene Zeile. **Bon anzeigen** öffnet den Bon mit Bild zum Ändern – die Buchung
+wird dann neu aufgeteilt. Hängt der Bon an der falschen Buchung, wählst du im Bon unter
 **Übernehmen als** eine andere; war die bisherige eine Vormerkung für diesen Bon, wird sie gelöscht. Solange ein Bon verknüpft ist, sind
-Betrag und Aufteilung gesperrt. In der Suche findet `bon:ja` Buchungen mit Bon, `artikel:kaffee` solche mit diesem Artikel.
+Betrag und Aufteilung gesperrt. **Löschst du die Buchung, wird ihr Bon mit gelöscht** – die Rückfrage nennt ihn; Artikel, die
+danach auf keinem Bon mehr stehen, verschwinden ebenfalls. In der Suche findet `bon:ja` Buchungen mit Bon, `artikel:kaffee`
+solche mit diesem Artikel.
 
 Tipps für gute Erkennung:
 
@@ -384,18 +412,52 @@ Tipps für gute Erkennung:
 ![Artikel aus Kassenbons mit Preisverlauf](images/artikel.png)
 
 Die Seite **Artikel** listet alles, was du laut Kassenbons gekauft hast – mit Kategorie, Anzahl der Käufe und Summe. Rechts
-siehst du zum gewählten Artikel den **Preisverlauf** (regulärer Preis je Stück bzw. kg) und alle Käufe; das Bon-Symbol öffnet
-den Bon. Summe und Betrag eines Kaufs sind nach Rabatt – der Tooltip am Betrag nennt den abgezogenen Rabatt. **Esc** in
-der Liste hebt die Auswahl auf und blendet die Details aus.
+siehst du zum gewählten Artikel den **Preisverlauf** (regulärer Preis je Stück bzw. kg) und die **Bons**, auf denen er steht.
+Summe und Betrag sind nach Rabatt – der Tooltip am Betrag nennt den abgezogenen Rabatt. **Esc** in der Liste hebt die
+Auswahl auf und blendet die Details aus.
 
-| Aktion | Wirkung |
+**Bons ohne Buchung:** Ältere Versionen konnten einen Bon nur ablegen, von der Buchung lösen oder ihn beim Löschen der Buchung
+zurücklassen. Solche Bons nennt ein Hinweis oben auf der Seite – ihre Artikel zählen mit, obwohl kein Geld geflossen ist.
+**Verknüpfen …** öffnet den Bon; dort wählst du die passende Buchung. Ist derselbe Einkauf schon mit Buchung erfasst (doppelt
+eingelesen), entfernt der **Papierkorb** den Bon nach einer Rückfrage.
+
+| Liste | Wirkung |
 |---|---|
-| Bearbeiten | Name und Kategorie ändern oder mit einem anderen Artikel **zusammenführen** (z. B. „H-MILCH“ in „Milch 1,5%“) – alle Käufe gehören danach zum gewählten Artikel |
+| Suche | filtert nach Name, Kategorie und Händler |
+| Nach Kategorie gruppieren | fasst die Artikel je Kategorie zusammen, mit Zahl der Artikel und Summe im Gruppenkopf; „Ohne Kategorie“ steht oben. Die Einstellung bleibt gespeichert |
+| Nur ohne Kategorie (n) | zeigt nur Artikel, die noch keine Kategorie haben – zum Einsortieren |
+| Strg-/Umschalt-Klick, Strg+A | markiert mehrere Artikel; unten erscheinen die Aktionen für die Markierung. Beim Suchen und Filtern bleiben sichtbare Artikel markiert |
+| Mögliche Doppelte (n) … | Paare von Artikeln **desselben Händlers** mit ähnlichem Bontext (wie beim Bon, siehe [Kassenbons](#kassenbons)). Je Paar: **Zusammenführen …** öffnet den bekannten Dialog (Ziel: der Artikel mit mehr Käufen), **Nicht doppelt** merkt sich das Paar dauerhaft, es kommt nicht wieder. Beides gilt sofort; ausgegraut, wenn es keine Paare gibt |
+
+**Gleichartige Artikel bündeln** – zum Beispiel „JA H-Milch 1,5%“, „Weihenstephan Milch“ und „Milch 3,5%“:
+
+| Aktion (markierte Artikel) | Wirkung |
+|---|---|
+| Kategorie zuordnen … | gibt allen dieselbe Kategorie; eine fehlende (z. B. „Lebensmittel › Milch“) legst du im Kategorie-Feld direkt an. Mit **Verknüpfte Buchungen neu aufteilen** werden Buchungen mit Bon danach neu aufgeteilt; die Meldung bietet **Anzeigen** für diese Buchungen |
+| Zusammenführen … | macht aus mehreren Artikeln einen (ab zwei markierten): Du wählst, welcher bestehen bleibt (vorbelegt: der mit den meisten Käufen) und kannst ihn umbenennen; seine Kategorie bleibt. Alle Käufe gehören danach zu ihm |
+| Papierkorb (Entf) | entfernt markierte Artikel **ohne Käufe** (Anzeige „0 Käufe“) nach einer Rückfrage. Artikel mit Käufen lassen sich nicht entfernen, nur zusammenführen |
+
+Kategorie oder Zusammenführen? Verschiedene Produkte (Vollmilch, H-Milch, Hafermilch) bekommen dieselbe **Kategorie** und
+bleiben einzeln mit eigenem Preisverlauf. **Zusammenführen** ist für denselben Artikel unter verschiedenen Bontexten,
+etwa bei zwei Händlern. Der zusammengeführte Artikel **erkennt die Bontexte** der anderen weiter: Neue Bons mit diesen
+Texten landen bei ihm, statt wieder einen eigenen Artikel anzulegen. In den Details steht dann „Erkennt auch: …“ – ebenso
+für Bontexte, die du im Bon-Dialog diesem Artikel zugeordnet hast.
+
+| Aktion (gewählter Artikel) | Wirkung |
+|---|---|
+| Bearbeiten | Name und Kategorie ändern oder mit einem anderen Artikel **zusammenführen** (z. B. „H-MILCH“ in „Milch 1,5%“) – alle Käufe gehören danach zum gewählten Artikel, er erkennt auch den Bontext „H-MILCH“ |
 | Verknüpfte Buchungen neu aufteilen | im Bearbeiten-Dialog: Buchungen mit Bon nach den aktuellen Artikelkategorien neu aufteilen |
 | Aufteilungen neu berechnen | dasselbe direkt für den gewählten Artikel – z. B. wenn du eine Rückfrage dazu einmal verneint hast |
 
+**Bons zum Artikel:** Unter dem Preisverlauf steht eine Zeile je Bon mit Datum, Händler, Menge, Preis je Einheit und Betrag
+(steht der Artikel mehrmals auf einem Bon, zusammengezählt; der Tooltip nennt die Bonsumme). Der gewählte Bon – anfangs der
+jüngste – erscheint rechts daneben mit **Bild** und allen **Positionen**; die Zeilen des Artikels sind hervorgehoben. Ein
+Klick aufs Bild (oder die Lupe) zeigt es groß mit Zoom, das Stift-Symbol öffnet den Bon zum Bearbeiten, das Bank-Symbol
+zeigt die **Buchung**, die der Bon aufteilt (ausgegraut bei einem Bon ohne Buchung, siehe oben).
+
 Änderst du im Bon-Dialog die Kategorie eines bekannten Artikels, fragt MoneyPenny, ob weitere Buchungen mit diesem Artikel
-neu aufgeteilt werden sollen.
+neu aufgeteilt werden sollen. Ordnest du dort eine Position einem anderen Artikel zu und steht der bisherige danach auf keinem
+Bon mehr, wird er automatisch entfernt; die Meldung nach dem Speichern nennt ihn.
 
 ### Rechtsklick-Menü
 
@@ -404,7 +466,7 @@ neu aufgeteilt werden sollen.
 | Bearbeiten | Buchung ändern |
 | Kategorie zuordnen … | Kategorie wählen |
 | Regel aus dieser Buchung … | neue Regel mit Empfänger und Kategorie dieser Buchung vorbelegen |
-| Löschen | Buchung entfernen |
+| Löschen | Buchung entfernen, samt verknüpftem Kassenbon |
 
 ### Mehrere Buchungen auf einmal
 
@@ -494,7 +556,7 @@ MoneyPenny öffnen.
 | Importprofil | Aufbau der CSV-Datei (siehe unten) |
 | Status | neu, bereits importiert (Dublette), **Bucht Vormerkung**, **Ergänzt Depot-Buchung** oder **Ergänzt Umbuchung** (eine schon erfasste Umbuchung übernimmt die Bankdaten, siehe [Umbuchungen](#umbuchungen)) |
 | Kategorie / Umbuchung | Vorschlag aus den Regeln oder aus dem Verlauf (siehe [Regeln](#8-regeln)) bzw. erkannte Umbuchung – „Umbuchung mit …“ verknüpft mit einer vorhandenen Buchung, „Umbuchung an …, Gegenbuchung wird angelegt“ legt sie auf dem per IBAN erkannten Konto an. Kann hier noch geändert werden |
-| Bucht Vormerkung … | die Zeile gehört zu einer [Vormerkung](#vormerkungen); mit Haken wird sie gebucht und behält ihre Kategorie. Ohne Haken entsteht eine neue Buchung, die Vormerkung bleibt stehen |
+| Bucht Vormerkung … | die Zeile gehört zu einer [Vormerkung](#vormerkungen); mit Haken wird sie gebucht und behält ihre Kategorie – ist die Zeile zugleich eine Umbuchung, wird die Vormerkung zur Umbuchung (ohne Kategorie). Ohne Haken entsteht eine neue Buchung, die Vormerkung bleibt stehen. **Bucht vermutlich Vormerkung …** (ohne Haken): Betrag und Empfänger passen, die Bank buchte aber erst nach den üblichen 10 Tagen |
 | Bereits importierte zeigen | auch die erkannten Dubletten anzeigen |
 | Alle / Keine | alle Zeilen an- bzw. abwählen |
 
@@ -517,7 +579,9 @@ Einnahmen und der erste Import in ein leeres Konto werden nicht geprüft – dor
 ### Import rückgängig machen
 
 Unter **Bisherige Importe** stehen alle früheren Importe. **Rückgängig** entfernt alle Buchungen eines Imports wieder.
-Vormerkungen, die der Import gebucht hat, werden wieder zu Vormerkungen im Stand vor dem Import.
+Vormerkungen, die der Import gebucht hat, werden wieder zu Vormerkungen im Stand vor dem Import. Hängt an einer Buchung des
+Imports inzwischen ein Kassenbon, wird sie ebenfalls **zur Vormerkung**, statt gelöscht zu werden: Der Bon bleibt mit allen
+Artikeln erhalten, und importierst du den Kontoauszug erneut, bucht die Bankzeile die Vormerkung wieder.
 
 ### Andere Banken: Importprofile
 
@@ -557,6 +621,12 @@ Links wählst du eine Kategorie aus, rechts bearbeitest du sie:
 **Speichern** übernimmt die Änderungen, **Verwerfen** verwirft sie. **Unterkategorie anlegen** legt darunter eine neue
 Kategorie an. Beim **Löschen** fragt MoneyPenny nach einer **Ersatzkategorie** für die betroffenen Buchungen.
 Systemkategorien lassen sich umbenennen, aber nicht löschen.
+
+**Unbenutzte entfernen …** (oben rechts) sammelt alle Kategorien, an denen nichts hängt – keine Buchungen, Regeln,
+Budgets, Artikel oder Daueraufträge, auch nicht in ihren Unterkategorien. Das passiert etwa, wenn du Artikel in andere
+Kategorien umgehängt hast. Im Dialog sind alle vorausgewählt. Wählst du eine Unterkategorie ab, bleiben auch die
+Kategorien darüber stehen; wählst du eine Kategorie aus, kommen ihre Unterkategorien mit. Gelöscht wird erst mit
+**Entfernen**, und dabei prüft MoneyPenny noch einmal, ob eine Kategorie inzwischen verwendet wird.
 
 Auswahlfelder und Listen zeigen bei einer Unterkategorie ihren Namen und klein darunter die übergeordneten Kategorien.
 Neue Kategorien kannst du auch direkt in jeder Kategorieauswahl anlegen – Farbe und Reihenfolge passt du später hier an.
@@ -1033,11 +1103,12 @@ Verwendungszwecke, IBANs gekürzt, 30 Tage aufbewahrt. Bei Problemen hilft **Heu
 | Der Kassenbon wurde schlecht erkannt. | Im Bon-Dialog Zeilen korrigieren, fehlende mit **Position hinzufügen** ergänzen. Für die nächsten Bons: flach und hell fotografieren oder eine Scanner-App mit PDF und hoher Auflösung nutzen (siehe [Kassenbons](#kassenbons)). |
 | Ein Händler wird nicht erkannt, oder Summe bzw. Rabatte stimmen bei seinen Bons nie. | Im Bon-Dialog **Format anlegen …** wählen, ein Erkennungswort vom Bon eintragen (z. B. die Webadresse aus der Fußzeile) und bei Bedarf die Wörter für Summe, Rabatt oder Nebenzeilen. Der Bon wird danach neu gelesen (siehe [Kassenbon-Formate](#kassenbon-formate)). |
 | Ein Rabatt steht als eigener Artikel da – oder eine Ware als Rabatt. | In der Zeile das **Etikett-Symbol** anklicken; es schaltet zwischen Artikel und Rabatt um. Ein Rabatt zählt zur Kategorie der Position darüber. |
-| Im Artikelnamen steht „1,99 € x 3“. | Bons aus älteren Versionen: in **Artikel** den Artikel umbenennen (dort, nicht im Bon-Dialog – ein neuer Name im Bon-Dialog legt einen neuen Artikel an), dann über das Bon-Symbol den Bon öffnen und Menge und Einzelpreis eintragen. |
+| Im Artikelnamen steht „1,99 € x 3“. | Bons aus älteren Versionen: in **Artikel** den Artikel umbenennen (dort, nicht im Bon-Dialog – ein neuer Name im Bon-Dialog legt einen neuen Artikel an), dann über das Stift-Symbol in der Bonliste den Bon öffnen und Menge und Einzelpreis eintragen. |
+| Derselbe Artikel taucht unter mehreren Namen auf. | In **Artikel** zuerst **Mögliche Doppelte …** ansehen – dort stehen Paare mit ähnlichem Bontext beim selben Händler. Sonst die Einträge markieren (Strg-Klick, oder suchen und Strg+A) und **Zusammenführen …** wählen. Der verbleibende Artikel erkennt die anderen Bontexte künftig mit, neue Bons legen also keinen weiteren Eintrag an. Sind es verschiedene Produkte, die nur zusammen ausgewertet werden sollen, stattdessen **Kategorie zuordnen …**. |
 | Der Bon-Dialog findet keine passende Buchung. | Gesucht wird nach gleichem Betrag, bis 5 Tage nach dem Kaufdatum (beim selben Händler auch bis 45 Tage davor). Stimmt das Kaufdatum? Ist der Kontoauszug noch nicht importiert, **als Vormerkung anlegen** – der Import bucht sie dann. |
 | Wie lege ich einen Sparbrief oder ein Festgeld an? | Als Konto vom Typ **Festgeld** mit Zinssatz, Fälligkeit und der IBAN aus dem Vertrag; Anfangssaldo 0 und Anfangsdatum am Tag der Einzahlung (Wertstellung) oder früher. Die Umbuchung vom Girokonto oder Extra-Konto erkennt der Import an der IBAN und legt die Gegenbuchung an (siehe [Umbuchungen](#umbuchungen)). Zinsen bucht MoneyPenny nicht automatisch – sie als Buchung mit der Kategorie „Zinsen“ erfassen. |
 | Der Kontostand weicht vom Online-Banking ab. | Gibt es [Vormerkungen](#vormerkungen), enthält der Kontostand sie schon, die Bank noch nicht – die Differenz steht als „davon vorgemerkt“ darunter. Mit dem Import der Bankbuchung verschwindet sie. |
-| Eine Vormerkung wurde beim Import nicht gebucht. | Betrag oder Datum lagen außerhalb der Toleranz, oder der Empfänger heißt bei der Bank ganz anders – dann fehlt in der Vorschau der Haken „Bucht Vormerkung“. Die Vormerkung von Hand löschen oder **Vorgemerkt** ausschalten. |
+| Eine Vormerkung wurde beim Import nicht gebucht. | Betrag oder Datum lagen außerhalb der Toleranz, oder der Empfänger heißt bei der Bank ganz anders – dann fehlt in der Vorschau der Haken „Bucht Vormerkung“. Bei „Bucht vermutlich Vormerkung“ (Bank buchte erst nach 10 Tagen) muss der Haken von Hand gesetzt werden. Hängt ein Kassenbon an der Vormerkung: den Bon öffnen und unter **Übernehmen als** die Bankbuchung wählen – die Vormerkung wird dabei gelöscht, der Bon bleibt. Sonst die Vormerkung von Hand löschen oder **Vorgemerkt** ausschalten. |
 | Wie erfasse ich Gold oder Silber ohne ISIN? | Siehe [Edelmetalle und ETCs](#edelmetalle-und-etcs): Typ **Edelmetall** mit Metall und Feingewicht, Zugang per **Einlieferung**. |
 | Umlaute sehen kaputt aus (�). | **Umlaute reparieren …** auf der Import- oder Buchungsseite. |
 | Eine Regel greift nicht. | Regeln wirken nur auf Buchungen **ohne** Kategorie, und die erste passende Regel von oben gewinnt. |
@@ -1070,7 +1141,7 @@ Gute Einstiege zum Ausprobieren:
 | **Auswertungen** → Geldfluss | woher das Geld kommt und wohin es fließt, mit **Nur Bewegungen**, Ebenen (− / +) und Zoom (Strg + Mausrad) |
 | **Auswertungen** → Kategorien, Abos & Verträge, Steuern | Ausgaben je Kategorie, erkannte Abos, Gold- und Silberverkauf mit Haltefrist |
 | **Auswertungen** → Hinweis „Umbuchungen finden“ | die Überweisung aufs Festgeld, deren Gegenbuchung noch fehlt |
-| **Artikel** | Preisverlauf, z. B. beim Kaffee; das Bon-Symbol öffnet den Bon mit Bild |
+| **Artikel** | Preisverlauf, z. B. beim Kaffee, und die Bons des Artikels mit Bild; **Nach Kategorie gruppieren** |
 | **Buchungen** | `vorgemerkt:ja`, `bon:ja`, **Nur unkategorisiert**; die Glocke meldet eine überfällige Vormerkung |
 | **Depots** | Positionen inkl. Edelmetall mit Feingewicht und Steuerhinweis |
 

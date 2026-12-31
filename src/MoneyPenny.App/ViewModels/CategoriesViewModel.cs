@@ -204,6 +204,23 @@ public sealed partial class CategoriesViewModel(
         }
     }
 
+    [RelayCommand]
+    private Task RemoveUnusedAsync() => RunAsync(async () =>
+    {
+        var unused = await categories.GetUnusedAsync();
+        if (unused.Count == 0)
+        {
+            Dialogs.ShowInfo("Leere Kategorien", "Alle Kategorien werden verwendet – es gibt nichts zu entfernen.");
+            return;
+        }
+        if (editors.RemoveUnusedCategories(unused) is not { } deleted)
+        {
+            return;
+        }
+        await LoadAsync();
+        Dialogs.ShowSuccess($"{deleted} leere Kategorie(n) entfernt.");
+    });
+
     private void BeginCreate(int? parentId, CategoryDirection direction)
     {
         IsCreating = true;

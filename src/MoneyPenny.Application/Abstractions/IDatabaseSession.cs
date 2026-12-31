@@ -39,6 +39,9 @@ public interface IDatabaseSession
     /// <summary>Sicherheitskopie des Stands vor dem zuletzt eingespielten Backup.</summary>
     string? LastRestoreCopy { get; }
 
+    /// <summary>Buchungen mit Kassenbon, die beim Entsperren auf eine Zeile je Bon-Position umgestellt wurden.</summary>
+    int ResplitReceiptBookings { get; }
+
     Task CreateAsync(string password, CancellationToken ct = default);
     Task<UnlockResult> UnlockAsync(string password, CancellationToken ct = default);
     Task<bool> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken ct = default);

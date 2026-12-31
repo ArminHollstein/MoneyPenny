@@ -20,6 +20,17 @@ internal sealed class CategoryRepository(MoneyPennyDbContext db) : ICategoryRepo
         await db.Budgets.CountAsync(b => categoryIds.Contains(b.CategoryId), ct),
         await db.Articles.CountAsync(a => a.CategoryId != null && categoryIds.Contains(a.CategoryId.Value), ct));
 
+    public async Task<HashSet<int>> GetReferencedIdsAsync(CancellationToken ct = default)
+    {
+        var ids = new HashSet<int>();
+        ids.UnionWith(await db.TransactionSplits.Where(s => s.CategoryId != null).Select(s => s.CategoryId!.Value).Distinct().ToListAsync(ct));
+        ids.UnionWith(await db.CategoryRules.Select(r => r.CategoryId).Distinct().ToListAsync(ct));
+        ids.UnionWith(await db.Budgets.Select(b => b.CategoryId).Distinct().ToListAsync(ct));
+        ids.UnionWith(await db.Articles.Where(a => a.CategoryId != null).Select(a => a.CategoryId!.Value).Distinct().ToListAsync(ct));
+        ids.UnionWith(await db.RecurringTransactions.Where(r => r.CategoryId != null).Select(r => r.CategoryId!.Value).Distinct().ToListAsync(ct));
+        return ids;
+    }
+
     public async Task ReassignAsync(IReadOnlyCollection<int> fromIds, int? toId, CancellationToken ct = default)
     {
         // Über die Change-Tracker-Entitäten statt ExecuteUpdate, damit alles in einem SaveChanges landet.

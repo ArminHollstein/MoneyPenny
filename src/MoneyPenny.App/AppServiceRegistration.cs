@@ -99,6 +99,7 @@ internal static class AppServiceRegistration
         services.AddTransient<TransferEditorViewModel>();
         services.AddTransient<RuleEditorViewModel>();
         services.AddTransient<CategoryDeleteViewModel>();
+        services.AddTransient<CategoryCleanupViewModel>();
         services.AddTransient<ImportProfileEditorViewModel>();
         services.AddTransient<UmlautRepairViewModel>();
         services.AddTransient<DepotEditorViewModel>();
@@ -110,6 +111,11 @@ internal static class AppServiceRegistration
         services.AddTransient<ReceiptEditorViewModel>();
         services.AddTransient<ReceiptProfileEditorViewModel>();
         services.AddTransient<ArticleEditorViewModel>();
+        services.AddTransient<ArticleCategoryAssignViewModel>();
+        services.AddTransient<ArticleMergeViewModel>();
+        services.AddTransient<ArticleDuplicatesViewModel>();
+        services.AddTransient<ReceiptImageViewModel>();
+        services.AddTransient<ReceiptPreviewViewModel>();
         services.AddTransient<SavingsPlanExecutionViewModel>();
         services.AddTransient<HelloSetupViewModel>();
         services.AddTransient<TransferFinderViewModel>();

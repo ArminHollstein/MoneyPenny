@@ -9,10 +9,12 @@ public class ImportRowViewModelTests
     private static readonly DateOnly Day = new(2026, 11, 30);
     private static readonly CategoryOption NoCategory = new(null, "", "", 0, null, null);
 
-    private static ImportRowViewModel Row(decimal amount, TransferSuggestion? transfer = null, CounterpartSuggestion? counterpart = null) =>
+    private static ImportRowViewModel Row(decimal amount, TransferSuggestion? transfer = null, CounterpartSuggestion? counterpart = null,
+        PendingSuggestion? pending = null) =>
         new(new ImportPreviewRow(0, 2, ImportRowStatus.New, null, Day, Day, amount, "Muster", "Zweck", null, null, null, "h", 5, null, transfer)
         {
             Counterpart = counterpart,
+            Pending = pending,
         }, NoCategory, () => { });
 
     [Theory]
@@ -50,5 +52,50 @@ public class ImportRowViewModelTests
 
         Assert.True(row.ShowCategory);
         Assert.False(row.ToDecision().LinkTransfer);
+    }
+
+    [Fact]
+    public void PunctualPending_IsPreselected()
+    {
+        var row = Row(-20m, pending: new PendingSuggestion(7, Day.AddDays(-2), -20m, "Muster", 0));
+
+        Assert.True(row.BookPending);
+        Assert.Equal("Bucht Vormerkung", row.StatusText);
+        Assert.StartsWith("Bucht Vormerkung „Muster“ vom 28.11.", row.PendingText);
+    }
+
+    [Fact]
+    public void LatePending_IsOfferedWithoutCheckmark()
+    {
+        var row = Row(-1200m, pending: new PendingSuggestion(7, Day.AddDays(-17), -1200m, "Muster", 0, IsLate: true));
+
+        Assert.True(row.HasPending);
+        Assert.False(row.BookPending);
+        Assert.Equal("Neu", row.StatusText);
+        Assert.Contains("vermutlich", row.PendingText);
+        Assert.Contains("17 Tage später", row.PendingText);
+        Assert.Contains("17 Tage nach der Vormerkung", row.Hint);
+        Assert.False(row.ToDecision().BookPending);
+
+        row.BookPending = true;
+
+        Assert.Equal("Bucht Vormerkung", row.StatusText);
+        Assert.True(row.ToDecision().BookPending);
+    }
+
+    [Fact]
+    public void PendingWithTransfer_SaysTheCategoryIsDropped()
+    {
+        var row = Row(-1200m, counterpart: new CounterpartSuggestion(2, "Vorsorge"),
+            pending: new PendingSuggestion(7, Day.AddDays(-2), -1200m, "Muster", 0));
+
+        Assert.True(row.BookPending);
+        Assert.True(row.LinkTransfer);
+        Assert.False(row.ShowCategory);
+        Assert.Contains("zur Umbuchung", row.Hint);
+
+        row.LinkTransfer = false;
+
+        Assert.Contains("Kategorie, Aufteilung", row.Hint);
     }
 }

@@ -38,11 +38,15 @@ public sealed class PriceUpdateService(IUnitOfWorkFactory uowFactory, IEnumerabl
 
     public string ProviderNames => string.Join(", ", _providers.Select(p => p.Name).Distinct());
 
-    /// <summary>Fragt die Quellen nacheinander ab; eine spätere Quelle wird nur nach Wertpapieren gefragt, die noch fehlen.</summary>
+    /// <summary>
+    /// Fragt die Quellen nacheinander ab; eine spätere Quelle wird nur nach Wertpapieren gefragt, die noch fehlen.
+    /// Wertpapiere, deren Positionen in allen Depots geschlossen sind (verkauft, ausgebucht, aufgelöst), werden nicht abgefragt.
+    /// </summary>
     public async Task<PriceUpdateResult> UpdateAllAsync(CancellationToken ct = default)
     {
         await using var uow = uowFactory.Create();
-        var securities = await uow.Investments.GetSecuritiesAsync(ct);
+        var closed = ClosedSecurityIds(await uow.Investments.GetTransactionsAsync(ct: ct));
+        var securities = (await uow.Investments.GetSecuritiesAsync(ct)).Where(s => !closed.Contains(s.Id)).ToList();
         var found = new HashSet<int>();
         var saved = 0;
         foreach (var provider in _providers)
@@ -63,5 +67,20 @@ public sealed class PriceUpdateService(IUnitOfWorkFactory uowFactory, IEnumerabl
         }
         await uow.SaveChangesAsync(ct);
         return new PriceUpdateResult(saved, securities.Where(s => !found.Contains(s.Id)).Select(s => s.Name).Order().ToList());
+    }
+
+    /// <summary>
+    /// Wertpapiere mit Transaktionen, aber ohne offene Position in irgendeinem Depot. Wertpapiere ganz ohne Transaktionen
+    /// (gerade angelegt, Sparplan noch nicht ausgeführt) gelten nicht als geschlossen.
+    /// </summary>
+    private static HashSet<int> ClosedSecurityIds(IEnumerable<SecurityTransaction> transactions)
+    {
+        var positions = transactions
+            .Where(t => t.SecurityId is not null)
+            .GroupBy(t => t.DepotId)
+            .SelectMany(depot => PortfolioCalculator.Calculate(depot).Values)
+            .ToList();
+        var open = positions.Where(p => p.IsOpen).Select(p => p.SecurityId).ToHashSet();
+        return positions.Select(p => p.SecurityId).Where(id => !open.Contains(id)).ToHashSet();
     }
 }

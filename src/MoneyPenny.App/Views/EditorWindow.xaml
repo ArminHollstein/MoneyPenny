@@ -44,7 +44,7 @@
                     <ui:Button MinWidth="110" Appearance="Secondary" Command="{Binding SecondaryCommand}" Content="{Binding SecondaryButtonText}"
                                DockPanel.Dock="Left" Visibility="{Binding SecondaryButtonText, Converter={StaticResource HasValueToVisibility}}" />
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                        <ui:Button x:Name="CancelButton" MinWidth="110" Command="{Binding CancelCommand}" Content="_Abbrechen" IsCancel="True" />
+                        <ui:Button x:Name="CancelButton" MinWidth="110" Command="{Binding CancelCommand}" Content="{Binding CancelButtonText}" IsCancel="True" />
                         <ui:Button x:Name="SaveButton" MinWidth="110" Margin="8,0,0,0" Appearance="Primary" Command="{Binding SaveCommand}"
                                    Content="{Binding SaveButtonText}" IsDefault="True"
                                    Visibility="{Binding ShowSaveButton, Converter={StaticResource BoolToVisibility}}" />

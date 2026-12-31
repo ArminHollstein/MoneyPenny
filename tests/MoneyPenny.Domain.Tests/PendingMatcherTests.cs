@@ -70,12 +70,44 @@ public class PendingMatcherTests
     [InlineData(10, true)]
     [InlineData(11, false)]
     public void DateWindow_IsOneDayBeforeToTenDaysAfter(int bankDayOffset, bool matches) =>
-        Assert.Equal(matches, MatchSingle(Row(0, -20m, dayOffset: bankDayOffset), Pending(1, -20m)) is not null);
+        Assert.Equal(matches, MatchSingle(Row(0, -20m, dayOffset: bankDayOffset), Pending(1, -20m)) is { Kind: not PendingMatchKind.Late });
+
+    [Theory]
+    [InlineData(11, true)]
+    [InlineData(45, true)]
+    [InlineData(46, false)]
+    public void AfterTheWindow_SameAmountAndCounterparty_IsLateMatch(int bankDayOffset, bool matches)
+    {
+        var match = MatchSingle(Row(0, -1200m, "MUSTERVERSICHERUNG AG", bankDayOffset), Pending(1, -1200m, "Musterversicherung"));
+
+        Assert.Equal(matches, match is not null);
+        if (match is not null)
+        {
+            Assert.Equal(PendingMatchKind.Late, match.Kind);
+        }
+    }
+
+    [Fact]
+    public void LateMatch_NeedsExactAmountAndSameCounterparty()
+    {
+        Assert.Null(MatchSingle(Row(0, -20m, "MUSTERMARKT", 20), Pending(1, -20m)));
+        Assert.Null(MatchSingle(Row(0, -20.50m, dayOffset: 20), Pending(1, -20m)));
+        Assert.Null(MatchSingle(Row(0, -20m, dayOffset: -5), Pending(1, -20m)));
+    }
+
+    [Fact]
+    public void PunctualMatch_BeatsLateMatch()
+    {
+        var result = Matcher.Match([Row(0, -20m, dayOffset: 30), Row(1, -20m, dayOffset: 2)], [Pending(1, -20m)]);
+
+        Assert.Equal([1], result.Keys);
+        Assert.Equal(PendingMatchKind.ExactAmount, result[1].Kind);
+    }
 
     [Fact]
     public void Options_ChangeWindowAndTolerance()
     {
-        var strict = new PendingMatcher(new PendingMatcherOptions { DaysAfter = 3, MaxTolerance = 1m });
+        var strict = new PendingMatcher(new PendingMatcherOptions { DaysAfter = 3, LateDaysAfter = 3, MaxTolerance = 1m });
 
         Assert.Empty(strict.Match([Row(0, -20m, dayOffset: 4)], [Pending(1, -20m)]));
         Assert.Empty(strict.Match([Row(0, -42m)], [Pending(1, -40m)]));

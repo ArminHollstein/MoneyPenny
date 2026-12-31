@@ -122,6 +122,56 @@ public class ImportCounterpartIntegrationTests
         Assert.Equal(8450m, (await SummaryAsync(db, riester)).Balance);
     }
 
+    /// <summary>
+    /// Eine vorgemerkte Zusatzzahlung, die die Bank erst Wochen später abbucht: Die Vorschau bietet die Vormerkung ohne Haken an
+    /// und erkennt das Vorsorgekonto. Mit Haken wird die Vormerkung gebucht und zur Umbuchung; „Rückgängig“ stellt sie wieder her.
+    /// </summary>
+    [Fact]
+    public async Task LatePendingToOwnAccount_IsBookedAsTransfer_AndUndoRestoresThePending()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var extra = await CreateAccountAsync(db, "Extra-Konto", AccountType.Savings, ExtraIban);
+        var riester = await new AccountService(db.Factory).SaveAsync(new AccountDraft(null, "Riester", null, AccountType.Riester, null,
+            "EUR", 8000m, new DateOnly(2026, 1, 1), null, null, null, null, "RV-2019-4471"));
+        int pendingId, categoryId;
+        await using (var uow = db.Factory.Create())
+        {
+            categoryId = (await uow.Categories.GetAllAsync()).First().Id;
+            var pending = Transaction.Create(extra, new DateOnly(2026, 11, 10), -100m, "Beispiel Lebensversicherung", "Zusatzzahlung", categoryId);
+            pending.Notes = "Sonderzahlung";
+            pending.MarkPending();
+            uow.Transactions.Add(pending);
+            await uow.SaveChangesAsync();
+            pendingId = pending.Id;
+        }
+        var service = Imports(db);
+
+        var preview = await service.PreviewAsync("r.csv", IngRiesterContribution,
+            (await service.DetectAsync(IngRiesterContribution)).Profile!.Id, extra);
+        var row = Assert.Single(preview.Rows);
+        Assert.Equal((pendingId, true), (row.Pending!.TransactionId, row.Pending.IsLate));
+        Assert.Equal(riester, row.Counterpart!.AccountId);
+
+        var result = await service.ImportAsync(preview, [new ImportDecision(row.Index, null, true, true)], new ImportOptions(false, true));
+
+        Assert.Equal((1, 1, 1, 1), (result.Imported, result.PendingBooked, result.TransfersLinked, result.CounterpartsCreated));
+        var transactions = new TransactionService(db.Factory);
+        var booked = (await transactions.GetAsync(pendingId))!;
+        Assert.False(booked.Transaction.IsPending);
+        Assert.Equal((TransactionKind.Transfer, (int?)null, "Sonderzahlung"),
+            (booked.Transaction.Kind, booked.Transaction.SingleCategoryId, booked.Transaction.Notes));
+        Assert.NotNull(booked.Transfer);
+        Assert.Equal(0m, (await transactions.QueryAsync(new TransactionFilter())).Summary.Expenses);
+
+        Assert.Equal(new ImportUndoResult(1, 1), await service.UndoAsync(result.BatchId));
+
+        var restored = (await transactions.GetAsync(pendingId))!;
+        Assert.True(restored.Transaction.IsPending);
+        Assert.Equal((TransactionKind.Regular, (int?)categoryId), (restored.Transaction.Kind, restored.Transaction.SingleCategoryId));
+        Assert.Null(restored.Transfer);
+        Assert.Equal([pendingId], (await transactions.QueryAsync(new TransactionFilter())).Items.Select(i => i.Id));
+    }
+
     [Fact]
     public async Task WithoutLinkTransfer_RowIsImportedAsRegularBookingWithoutCounterpart()
     {

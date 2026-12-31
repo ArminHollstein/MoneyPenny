@@ -15,21 +15,25 @@ internal static class ReceiptSplitting
     /// Artikel sind im selben Kontext geladen, eine eben geänderte Kategorie gilt also schon. Liefert die Zahl der Buchungen.
     /// </summary>
     public static async Task<int> ResplitLinkedAsync(IUnitOfWork uow, IReadOnlyCollection<int> articleIds, int? exceptReceiptId,
-        CancellationToken ct)
+        CancellationToken ct) => (await ResplitLinkedIdsAsync(uow, articleIds, exceptReceiptId, ct)).Count;
+
+    /// <summary>Wie <see cref="ResplitLinkedAsync"/>, liefert aber die Ids der neu aufgeteilten Buchungen (für „Anzeigen“).</summary>
+    public static async Task<IReadOnlyList<int>> ResplitLinkedIdsAsync(IUnitOfWork uow, IReadOnlyCollection<int> articleIds,
+        int? exceptReceiptId, CancellationToken ct)
     {
         if (articleIds.Count == 0)
         {
-            return 0;
+            return [];
         }
-        var count = 0;
+        var ids = new List<int>();
         foreach (var receipt in await uow.Receipts.GetLinkedWithArticlesAsync(articleIds, exceptReceiptId, ct))
         {
             if (await uow.Transactions.FindAsync(receipt.TransactionId!.Value, ct) is { Kind: TransactionKind.Regular } transaction)
             {
                 transaction.SetAmountAndSplits(transaction.Amount, Splits(receipt, transaction.Amount));
-                count++;
+                ids.Add(transaction.Id);
             }
         }
-        return count;
+        return ids;
     }
 }

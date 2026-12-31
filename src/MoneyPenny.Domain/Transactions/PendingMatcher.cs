@@ -15,6 +15,12 @@ public enum PendingMatchKind
 
     /// <summary>Betrag weicht innerhalb der Toleranz ab (Trinkgeld, Tankstelle, Fremdwährung); nur bei passender Gegenseite.</summary>
     WithinTolerance,
+
+    /// <summary>
+    /// Betrag gleich und Gegenseite passt, die Bank bucht aber erst nach dem Datumsfenster (bis <see cref="PendingMatcherOptions.LateDaysAfter"/>) –
+    /// etwa eine Zusatzzahlung, die erst zum Monatsende abgebucht wird. Nur ein Vorschlag: Der Nutzer bestätigt ihn.
+    /// </summary>
+    Late,
 }
 
 /// <summary>Treffer: Die Zeile bucht diese Vormerkung. <see cref="Deviation"/> = Bankbetrag minus vorgemerkter Betrag.</summary>
@@ -36,11 +42,15 @@ public sealed record PendingMatcherOptions
 
     /// <summary>So viele Tage darf die Bank nach dem vorgemerkten Datum buchen (Wochenende, Feiertage, Kreditkarte).</summary>
     public int DaysAfter { get; init; } = 10;
+
+    /// <summary>Bis so viele Tage nach dem vorgemerkten Datum gilt eine Buchung mit gleichem Betrag und gleicher Gegenseite als später Treffer.</summary>
+    public int LateDaysAfter { get; init; } = 45;
 }
 
 /// <summary>
 /// Findet beim Import zu jeder Zeile die Vormerkung desselben Kontos, die sie bucht. Bedingungen: gleiches Vorzeichen,
-/// Datum im Fenster, Betrag gleich – oder innerhalb der Toleranz, dann aber mit passender Gegenseite.
+/// Datum im Fenster, Betrag gleich – oder innerhalb der Toleranz, dann aber mit passender Gegenseite. Später als das Fenster
+/// zählt nur gleicher Betrag mit passender Gegenseite (<see cref="PendingMatchKind.Late"/>), und nur nach allen pünktlichen Treffern.
 /// Jede Vormerkung wird höchstens einmal vergeben, zuerst an das beste Paar (<see cref="Rank"/>), dann an das mit dem
 /// kleinsten Datumsabstand und der kleinsten Abweichung.
 /// </summary>
@@ -82,18 +92,25 @@ public sealed class PendingMatcher(PendingMatcherOptions? options = null)
     {
         (true, PendingMatchKind.ExactAmount) => 0,
         (true, PendingMatchKind.WithinTolerance) => 1,
+        (_, PendingMatchKind.Late) => 3,
         _ => 2,
     };
 
     private PendingMatch? TryMatch(PendingProbe probe, PendingCandidate pending)
     {
-        if (Math.Sign(probe.Amount) != Math.Sign(pending.Amount) || !IsInDateWindow(probe, pending))
+        if (Math.Sign(probe.Amount) != Math.Sign(pending.Amount))
         {
             return null;
         }
 
         var deviation = probe.Amount - pending.Amount;
         var sameCounterparty = CounterpartyKey.Matches(probe.Counterparty, pending.Counterparty);
+        if (!IsInDateWindow(probe, pending))
+        {
+            return IsLate(probe, pending) && deviation == 0 && sameCounterparty
+                ? new PendingMatch(pending, PendingMatchKind.Late, 0, sameCounterparty)
+                : null;
+        }
         if (deviation == 0)
         {
             return new PendingMatch(pending, PendingMatchKind.ExactAmount, 0, sameCounterparty);
@@ -114,6 +131,12 @@ public sealed class PendingMatcher(PendingMatcherOptions? options = null)
     {
         var offset = probe.BookingDate.DayNumber - pending.BookingDate.DayNumber;
         return offset >= -_options.DaysBefore && offset <= _options.DaysAfter;
+    }
+
+    private bool IsLate(PendingProbe probe, PendingCandidate pending)
+    {
+        var offset = probe.BookingDate.DayNumber - pending.BookingDate.DayNumber;
+        return offset > _options.DaysAfter && offset <= _options.LateDaysAfter;
     }
 
     private decimal ToleranceFor(decimal pendingAmount) =>

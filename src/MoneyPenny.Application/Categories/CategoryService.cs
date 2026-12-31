@@ -7,6 +7,9 @@ namespace MoneyPenny.Application.Categories;
 public sealed record CategoryDraft(int? Id, string Name, int? ParentId, CategoryDirection Direction, bool IsFixedCost, string? Color,
     bool IsTaxRelevant = false);
 
+/// <summary>Kategorie, die weder selbst noch über Unterkategorien verwendet wird.</summary>
+public sealed record UnusedCategory(int Id, string Path, int Depth);
+
 public sealed class CategoryService(IUnitOfWorkFactory uowFactory)
 {
     public async Task<CategoryHierarchy> GetHierarchyAsync(CancellationToken ct = default)
@@ -78,6 +81,47 @@ public sealed class CategoryService(IUnitOfWorkFactory uowFactory)
         var hierarchy = new CategoryHierarchy(await uow.Categories.GetAllAsync(ct));
         return await uow.Categories.GetUsageAsync([.. hierarchy.SelfAndDescendantIds(id)], ct);
     }
+
+    /// <summary>
+    /// Alle Kategorien ohne Buchungsanteile, Regeln, Budgets, Artikel und Daueraufträge – auch in keiner Unterkategorie.
+    /// Systemkategorien (und Kategorien darüber) bleiben außen vor. Reihenfolge wie im Kategorienbaum.
+    /// </summary>
+    public async Task<IReadOnlyList<UnusedCategory>> GetUnusedAsync(CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        var hierarchy = new CategoryHierarchy(await uow.Categories.GetAllAsync(ct));
+        var unused = UnusedIds(hierarchy, await uow.Categories.GetReferencedIdsAsync(ct));
+        return [.. hierarchy.Flatten()
+            .Where(c => unused.Contains(c.Id))
+            .Select(c => new UnusedCategory(c.Id, hierarchy.PathOf(c.Id), hierarchy.DepthOf(c.Id)))];
+    }
+
+    /// <summary>
+    /// Löscht die angegebenen Kategorien, sofern sie beim Löschen noch unbenutzt sind. Eine Kategorie, deren Unterkategorien nicht
+    /// alle mitgelöscht werden, bleibt stehen. Liefert die Anzahl gelöschter Kategorien.
+    /// </summary>
+    public async Task<int> DeleteUnusedAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default)
+    {
+        await using var uow = uowFactory.Create();
+        var hierarchy = new CategoryHierarchy(await uow.Categories.GetAllAsync(ct));
+        var unused = UnusedIds(hierarchy, await uow.Categories.GetReferencedIdsAsync(ct));
+        var requested = ids.ToHashSet();
+        var deletable = requested
+            .Where(id => unused.Contains(id) && hierarchy.SelfAndDescendantIds(id).All(requested.Contains))
+            .ToList();
+
+        foreach (var id in deletable.OrderByDescending(hierarchy.DepthOf))
+        {
+            uow.Categories.Remove(hierarchy.Find(id)!);
+        }
+        await uow.SaveChangesAsync(ct);
+        return deletable.Count;
+    }
+
+    private static HashSet<int> UnusedIds(CategoryHierarchy hierarchy, IReadOnlySet<int> referenced) =>
+        [.. hierarchy.All
+            .Where(c => hierarchy.SelfAndDescendantIds(c.Id).All(id => !referenced.Contains(id) && !hierarchy.Find(id)!.IsSystem))
+            .Select(c => c.Id)];
 
     /// <summary>Löscht eine Kategorie samt Unterkategorien und hängt deren Verwendungen auf <paramref name="reassignToId"/> um.</summary>
     public async Task DeleteAsync(int id, int? reassignToId, CancellationToken ct = default)

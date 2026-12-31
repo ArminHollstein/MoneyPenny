@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:MoneyPenny.App.Controls"
+    xmlns:conv="clr-namespace:MoneyPenny.App.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -13,8 +14,13 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     mc:Ignorable="d">
 
+    <Page.Resources>
+        <conv:ArticleGroupSumConverter x:Key="ArticleGroupSum" />
+    </Page.Resources>
+
     <Grid Margin="36,12,36,24">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -26,7 +32,40 @@
                        Text="Was du laut Kassenbons kaufst – mit Kategorie und Preisverlauf. Die Kategorie eines Artikels bestimmt, wie Buchungen mit Bon aufgeteilt werden." />
         </StackPanel>
 
-        <Border Grid.Row="1" Margin="0,20,0,0" Padding="32" Style="{StaticResource Card}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+        <!--  Bons ohne Buchung (aus älteren Versionen): verknüpfen oder löschen  -->
+        <Border Grid.Row="1" Margin="0,16,0,0" Padding="12,10" Style="{StaticResource Card}"
+                Visibility="{Binding UnlinkedReceiptsText, Converter={StaticResource HasValueToVisibility}}">
+            <StackPanel>
+                <DockPanel>
+                    <ui:SymbolIcon Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCautionBrush}" Symbol="Warning24" />
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Text="{Binding UnlinkedReceiptsText}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Übrig aus einer älteren Version, z. B. weil die Buchung gelöscht wurde. Ihre Artikel zählen mit, obwohl kein Geld geflossen ist: verknüpfen oder, wenn doppelt eingelesen, löschen." />
+                    </StackPanel>
+                </DockPanel>
+                <ItemsControl Margin="34,6,0,0" ItemsSource="{Binding UnlinkedReceipts}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:UnlinkedReceiptRow}">
+                            <DockPanel Margin="0,2">
+                                <ui:Button Margin="4,0,0,0" Appearance="Transparent" Command="{Binding DataContext.DeleteUnlinkedReceiptCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                           CommandParameter="{Binding}" DockPanel.Dock="Right" ToolTip="Bon löschen – fragt vorher nach">
+                                    <ui:Button.Icon>
+                                        <ui:SymbolIcon Symbol="Delete24" />
+                                    </ui:Button.Icon>
+                                </ui:Button>
+                                <ui:Button Appearance="Secondary" Command="{Binding DataContext.LinkUnlinkedReceiptCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                           CommandParameter="{Binding}" Content="Verknüpfen …" DockPanel.Dock="Right"
+                                           ToolTip="Öffnet den Bon mit Bild: Dort die passende Buchung wählen. Geändert wird erst beim Speichern." />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Margin="0,20,0,0" Padding="32" Style="{StaticResource Card}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
             <StackPanel HorizontalAlignment="Center">
                 <ui:SymbolIcon HorizontalAlignment="Center" FontSize="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="ShoppingBag24" />
                 <TextBlock Margin="0,12,0,0" HorizontalAlignment="Center" FontSize="16" Text="Noch keine Artikel." />
@@ -35,7 +74,7 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="2" Margin="0,16,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
+        <Grid Grid.Row="3" Margin="0,16,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource HasValueToVisibility}, ConverterParameter=invert}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="420" />
                 <ColumnDefinition Width="20" />
@@ -45,14 +84,95 @@
             <!--  Liste  -->
             <DockPanel>
                 <ui:TextBox controls:InitialFocus.IsInitial="True" Margin="0,0,0,10" ClearButtonEnabled="True" DockPanel.Dock="Top" PlaceholderText="Artikel suchen …"
-                            Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtert nach Name, Kategorie und Händler.">
+                            Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtert nach Name, Kategorie und Händler. Mit Strg- oder Umschalt-Klick markierst du mehrere Artikel und gibst ihnen gemeinsam eine Kategorie.">
                     <ui:TextBox.Icon>
                         <ui:SymbolIcon Symbol="Search24" />
                     </ui:TextBox.Icon>
                 </ui:TextBox>
-                <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <WrapPanel Margin="0,0,0,10" DockPanel.Dock="Top">
+                    <ui:ToggleSwitch Margin="0,0,16,0" Content="Na_ch Kategorie gruppieren" IsChecked="{Binding GroupByCategory}"
+                                     ToolTip="Artikel nach ihrer Kategorie zusammenfassen – mit Zahl der Artikel und Summe je Kategorie." />
+                    <ui:ToggleSwitch IsChecked="{Binding OnlyUncategorized}" IsEnabled="{Binding UncategorizedCount, Converter={StaticResource HasValueToBool}}"
+                                     ToolTip="Nur Artikel ohne Kategorie zeigen – zum Einsortieren: markieren und „Kategorie zuordnen …“.">
+                        <TextBlock>
+                            <Run Text="Nur ohne Kategorie (" /><Run Text="{Binding UncategorizedCount, Mode=OneWay}" /><Run Text=")" />
+                        </TextBlock>
+                    </ui:ToggleSwitch>
+                    <ui:Button Margin="16,0,0,0" Appearance="Secondary" Command="{Binding ShowPossibleDuplicatesCommand}" ToolTipService.ShowOnDisabled="True"
+                               ToolTip="Artikel desselben Händlers mit ähnlichem Bontext (Lesefehler, Abkürzung, Zusammenschreibung) paarweise zusammenführen oder als „nicht doppelt“ markieren.">
+                        <ui:Button.Icon>
+                            <ui:SymbolIcon Symbol="DocumentCopy24" />
+                        </ui:Button.Icon>
+                        <AccessText>
+                            <AccessText.Text>
+                                <MultiBinding StringFormat="Mögliche Do_ppelte ({0}) …">
+                                    <Binding Path="PossibleDuplicateCount" />
+                                </MultiBinding>
+                            </AccessText.Text>
+                        </AccessText>
+                    </ui:Button>
+                </WrapPanel>
+                <!--  Aktionen für markierte Artikel: oben Anzahl, Entfernen und Aufheben, darunter die beiden Hauptaktionen in voller Breite  -->
+                <Grid Margin="0,8,0,0" DockPanel.Dock="Bottom" Visibility="{Binding SelectionCount, Converter={StaticResource HasValueToVisibility}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,6">
+                        <ui:Button Margin="4,0,0,0" Appearance="Transparent" Command="{Binding ClearSelectionCommand}" DockPanel.Dock="Right" ToolTip="Markierung aufheben (Esc)">
+                            <ui:Button.Icon>
+                                <ui:SymbolIcon Symbol="Dismiss24" />
+                            </ui:Button.Icon>
+                        </ui:Button>
+                        <ui:Button Margin="4,0,0,0" Appearance="Transparent" Command="{Binding DeleteCommand}" DockPanel.Dock="Right" ToolTipService.ShowOnDisabled="True"
+                                   ToolTip="Markierte Artikel ohne Käufe entfernen (Entf) – Reste, deren Bonpositionen inzwischen anderen Artikeln gehören. Artikel mit Käufen lassen sich nur zusammenführen.">
+                            <ui:Button.Icon>
+                                <ui:SymbolIcon Symbol="Delete24" />
+                            </ui:Button.Icon>
+                        </ui:Button>
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}">
+                            <Run FontWeight="SemiBold" Text="{Binding SelectionCount, Mode=OneWay}" /><Run Text=" markiert" />
+                        </TextBlock>
+                    </DockPanel>
+                    <ui:Button Grid.Row="1" HorizontalAlignment="Stretch" Appearance="Primary" Command="{Binding AssignCategoryCommand}" Content="Kategorie zu_ordnen …"
+                               ToolTip="Öffnet erst einen Dialog: Dort wählst du die Kategorie (oder legst sie an) und ob verknüpfte Buchungen neu aufgeteilt werden. Geändert wird erst, wenn du dort bestätigst. Gibt allen markierten Artikeln dieselbe Kategorie – z. B. mehrere Milchsorten unter „Lebensmittel › Milch“ (Strg/Umschalt-Klick zum Markieren).">
+                        <ui:Button.Icon>
+                            <ui:SymbolIcon Symbol="Tag24" />
+                        </ui:Button.Icon>
+                    </ui:Button>
+                    <ui:Button Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" Appearance="Secondary" Command="{Binding MergeCommand}" Content="Zusammen_führen …"
+                               ToolTip="Öffnet erst einen Dialog: Dort wählst du, welcher der markierten Artikel bestehen bleibt, und siehst, was mit den anderen passiert. Geändert wird erst, wenn du dort „Zusammenführen“ bestätigst. Gedacht für verschiedene Schreibweisen desselben Artikels – künftige Bons mit diesen Texten landen dann beim bleibenden Artikel.">
+                        <ui:Button.Icon>
+                            <ui:SymbolIcon Symbol="ArrowMinimizeVertical24" />
+                        </ui:Button.Icon>
+                    </ui:Button>
+                </Grid>
+                <ListBox controls:SelectedItemsSync.Target="{Binding SelectedItems}" ItemsSource="{Binding RowsView}" SelectedItem="{Binding SelectedRow}" SelectionMode="Extended"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="4,12,12,4">
+                                        <TextBlock VerticalAlignment="Center" DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Items, Converter={StaticResource ArticleGroupSum}}" />
+                                        <Ellipse Width="10" Height="10" Margin="0,0,10,0" VerticalAlignment="Center" DockPanel.Dock="Left"
+                                                 Fill="{Binding Items[0].CategoryColor, Converter={StaticResource HexToBrush}}" />
+                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                            <Run FontWeight="SemiBold" Text="{Binding Name, Mode=OneWay}" /><Run Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text=" · " /><Run Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding ItemCount, Mode=OneWay}" /><Run Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text=" Artikel" />
+                                        </TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
                     <ListBox.InputBindings>
                         <KeyBinding Key="Escape" Command="{Binding ClearSelectionCommand}" />
+                        <KeyBinding Key="Delete" Command="{Binding DeleteCommand}" />
                     </ListBox.InputBindings>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:ArticleRow}">
@@ -105,6 +225,9 @@
                                 </TextBlock>
                                 <TextBlock Style="{StaticResource Caption}" Text="{Binding SelectedRow.LastPriceText}"
                                            Visibility="{Binding SelectedRow.LastPriceText, Converter={StaticResource HasValueToVisibility}}" />
+                                <TextBlock Style="{StaticResource Caption}" Text="{Binding SelectedRow.AlsoRecognizedText}" TextTrimming="CharacterEllipsis"
+                                           ToolTip="Bontexte aus zusammengeführten Artikeln – neue Bons mit diesen Texten landen bei diesem Artikel."
+                                           Visibility="{Binding SelectedRow.AlsoRecognizedText, Converter={StaticResource HasValueToVisibility}}" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
@@ -119,53 +242,138 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Margin="0,16,0,6" FontWeight="SemiBold" Text="Käufe" />
-                    <Grid Margin="12,0,12,4">
+                    <!--  Bons: Liste links, gewählter Bon mit Bild und Positionen rechts  -->
+                    <Grid Margin="0,16,0,0">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="100" />
                             <ColumnDefinition />
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition Width="100" />
-                            <ColumnDefinition Width="100" />
-                            <ColumnDefinition Width="44" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="340" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource Caption}" Text="Datum" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Text="Händler" />
-                        <TextBlock Grid.Column="2" Style="{StaticResource Caption}" Text="Menge" TextAlignment="Right" />
-                        <TextBlock Grid.Column="3" Style="{StaticResource Caption}" Text="Preis je Einheit" TextAlignment="Right" />
-                        <TextBlock Grid.Column="4" Style="{StaticResource Caption}" Text="Betrag" TextAlignment="Right" />
+
+                        <StackPanel>
+                            <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="Bons" />
+                            <Grid Margin="12,0,12,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="86" />
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="50" />
+                                    <ColumnDefinition Width="80" />
+                                    <ColumnDefinition Width="80" />
+                                    <ColumnDefinition Width="40" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Caption}" Text="Datum" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Text="Händler" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Caption}" Text="Menge" TextAlignment="Right" />
+                                <TextBlock Grid.Column="3" Style="{StaticResource Caption}" Text="je Einheit" TextAlignment="Right" />
+                                <TextBlock Grid.Column="4" Style="{StaticResource Caption}" Text="Betrag" TextAlignment="Right" />
+                            </Grid>
+                            <ListBox ItemsSource="{Binding Receipts}" SelectedItem="{Binding SelectedReceipt}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ArticleReceiptRow}">
+                                        <Grid ToolTip="{Binding RowToolTip}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="86" />
+                                                <ColumnDefinition />
+                                                <ColumnDefinition Width="50" />
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="40" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock VerticalAlignment="Center" Text="{Binding DateText}" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Merchant}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding QuantityText}" TextAlignment="Right" />
+                                            <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="{Binding UnitPriceText}" TextAlignment="Right" />
+                                            <TextBlock Grid.Column="4" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding AmountText}" TextAlignment="Right"
+                                                       ToolTip="{Binding AmountToolTip}" />
+                                            <ui:Button Grid.Column="5" Margin="4,0,0,0" Padding="6" HorizontalAlignment="Right" Appearance="Transparent"
+                                                       Command="{Binding DataContext.OpenReceiptCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                       CommandParameter="{Binding}" ToolTip="Bon bearbeiten">
+                                                <ui:Button.Icon>
+                                                    <ui:SymbolIcon Symbol="Edit24" />
+                                                </ui:Button.Icon>
+                                            </ui:Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+
+                        <!--  Vorschau des gewählten Bons  -->
+                        <Border Grid.Column="2" VerticalAlignment="Top" Padding="12" Style="{StaticResource Card}"
+                                Visibility="{Binding SelectedReceipt, Converter={StaticResource HasValueToVisibility}}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ui:Button Appearance="Transparent" Command="{Binding OpenReceiptCommand}" DockPanel.Dock="Right" ToolTip="Bon bearbeiten">
+                                        <ui:Button.Icon>
+                                            <ui:SymbolIcon Symbol="Edit24" />
+                                        </ui:Button.Icon>
+                                    </ui:Button>
+                                    <ui:Button Appearance="Transparent" Command="{Binding ShowTransactionCommand}" DockPanel.Dock="Right" ToolTipService.ShowOnDisabled="True"
+                                               ToolTip="Buchung zu diesem Bon anzeigen. Nicht wählbar, wenn der Bon nur abgelegt und mit keiner Buchung verknüpft ist.">
+                                        <ui:Button.Icon>
+                                            <ui:SymbolIcon Symbol="BuildingBank24" />
+                                        </ui:Button.Icon>
+                                    </ui:Button>
+                                    <ui:Button Appearance="Transparent" Command="{Binding ShowImageCommand}" DockPanel.Dock="Right" ToolTip="Bild groß ansehen"
+                                               Visibility="{Binding Preview.HasImage, Converter={StaticResource BoolToVisibility}}">
+                                        <ui:Button.Icon>
+                                            <ui:SymbolIcon Symbol="ZoomIn24" />
+                                        </ui:Button.Icon>
+                                    </ui:Button>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="Bon" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Preview.Caption}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Grid Height="360" Margin="0,8,0,0">
+                                    <Border Background="Transparent" Cursor="Hand" ToolTip="Klicken für die Großansicht mit Zoom"
+                                            Visibility="{Binding Preview.HasImage, Converter={StaticResource BoolToVisibility}}">
+                                        <Border.InputBindings>
+                                            <MouseBinding Command="{Binding ShowImageCommand}" MouseAction="LeftClick" />
+                                        </Border.InputBindings>
+                                        <Image Source="{Binding Preview.Image}" Stretch="Uniform" />
+                                    </Border>
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding Preview.NoImageText}"
+                                               TextAlignment="Center" TextWrapping="Wrap" />
+                                    <ui:ProgressRing Width="32" Height="32" IsIndeterminate="True"
+                                                     Visibility="{Binding Preview.IsLoading, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+
+                                <TextBlock Margin="0,12,0,4" Style="{StaticResource Caption}" Text="Positionen – dieser Artikel ist hervorgehoben" />
+                                <ItemsControl ItemsSource="{Binding Preview.Lines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:ReceiptPreviewLine}">
+                                            <Border x:Name="LineBorder" Padding="8,3" BorderThickness="3,0,0,0" BorderBrush="Transparent" CornerRadius="2">
+                                                <DockPanel>
+                                                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Top" DockPanel.Dock="Right" Text="{Binding AmountText}" />
+                                                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Top" DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding QuantityText}"
+                                                               Visibility="{Binding QuantityText, Converter={StaticResource HasValueToVisibility}}" />
+                                                    <StackPanel>
+                                                        <TextBlock x:Name="LineText" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding ArticleName}" TextTrimming="CharacterEllipsis"
+                                                                   Visibility="{Binding ArticleName, Converter={StaticResource HasValueToVisibility}}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                                    <Setter TargetName="LineBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                    <Setter TargetName="LineBorder" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                                    <Setter TargetName="LineText" Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsDiscount}" Value="True">
+                                                    <Setter TargetName="LineBorder" Property="Margin" Value="16,0,0,0" />
+                                                    <Setter TargetName="LineText" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                     </Grid>
-                    <ItemsControl ItemsSource="{Binding Purchases}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:ArticlePurchaseRow}">
-                                <Border Margin="0,0,0,4" Padding="12,4" Style="{StaticResource Card}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="100" />
-                                            <ColumnDefinition />
-                                            <ColumnDefinition Width="80" />
-                                            <ColumnDefinition Width="100" />
-                                            <ColumnDefinition Width="100" />
-                                            <ColumnDefinition Width="44" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock VerticalAlignment="Center" Text="{Binding DateText}" />
-                                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Merchant}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding QuantityText}" TextAlignment="Right" />
-                                        <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="{Binding UnitPriceText}" TextAlignment="Right" />
-                                        <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding Amount, Converter={StaticResource Money}}" TextAlignment="Right"
-                                                   ToolTip="{Binding AmountToolTip}" />
-                                        <ui:Button Grid.Column="5" Margin="4,0,0,0" Appearance="Transparent"
-                                                   Command="{Binding DataContext.OpenReceiptCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                                   CommandParameter="{Binding}" ToolTip="Kassenbon mit Bild öffnen">
-                                            <ui:Button.Icon>
-                                                <ui:SymbolIcon Symbol="Receipt24" />
-                                            </ui:Button.Icon>
-                                        </ui:Button>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

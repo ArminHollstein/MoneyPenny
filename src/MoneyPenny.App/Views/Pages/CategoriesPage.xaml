@@ -49,6 +49,12 @@
 
         <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,18">
             <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button Margin="0,0,8,0" Appearance="Secondary" Command="{Binding RemoveUnusedCommand}" Content="Unbenut_zte entfernen …"
+                           ToolTip="Zeigt alle Kategorien ohne Buchungen, Regeln, Budgets, Artikel und Daueraufträge. Erst nach deiner Auswahl und Bestätigung wird etwas gelöscht.">
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Broom24" />
+                    </ui:Button.Icon>
+                </ui:Button>
                 <ui:Button Appearance="Secondary" Command="{Binding NewRootCategoryCommand}" CommandParameter="{x:Static cat:CategoryDirection.Income}" Content="Ein_nahmekategorie"
                            ToolTip="Neue Hauptkategorie für Einnahmen, z. B. Gehalt. Unterkategorien legst du danach in der Bearbeitung an.">
                     <ui:Button.Icon>

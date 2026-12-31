@@ -56,6 +56,9 @@ public sealed class AppSettings
 
     /// <summary>Depot-Sankey: 1 = Depotwert am Ende, 2 = je Wertpapiergruppe, 3 = je Position; <c>null</c> = alle Stufen.</summary>
     public int? DepotFlowLevels { get; set; }
+
+    /// <summary>Artikel: Liste nach Kategorie gruppieren.</summary>
+    public bool ArticlesGroupByCategory { get; set; }
 }
 
 /// <summary>

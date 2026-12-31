@@ -7,8 +7,8 @@ using System.Windows.Controls.Primitives;
 namespace MoneyPenny.App.Controls;
 
 /// <summary>
-/// Gleicht die Mehrfachauswahl eines <see cref="MultiSelector"/> (z. B. DataGrid) mit einer Liste des ViewModels ab – in
-/// beide Richtungen. <c>MultiSelector.SelectedItems</c> ist schreibgeschützt und lässt sich nicht binden.
+/// Gleicht die Mehrfachauswahl eines <see cref="MultiSelector"/> (z. B. DataGrid) oder einer <see cref="ListBox"/> mit einer
+/// Liste des ViewModels ab – in beide Richtungen. <c>SelectedItems</c> ist dort schreibgeschützt und lässt sich nicht binden.
 /// </summary>
 public static class SelectedItemsSync
 {
@@ -29,7 +29,7 @@ public static class SelectedItemsSync
 
     private static void OnTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not MultiSelector selector)
+        if (d is not Selector selector || SelectedItemsOf(selector) is null)
         {
             return;
         }
@@ -56,18 +56,18 @@ public static class SelectedItemsSync
         // SelectionChanged von Kind-Elementen (z. B. ComboBox in einer Zelle) bubbelt hoch – nur die eigene Auswahl zählt.
         if (ReferenceEquals(e.OriginalSource, sender))
         {
-            CopyToTarget((MultiSelector)sender);
+            CopyToTarget((Selector)sender);
         }
     }
 
-    private static void CopyToTarget(MultiSelector selector)
+    private static void CopyToTarget(Selector selector)
     {
-        if (GetTarget(selector) is { } target)
+        if (GetTarget(selector) is { } target && SelectedItemsOf(selector) is { } selected)
         {
             Sync(selector, () =>
             {
                 target.Clear();
-                foreach (var item in selector.SelectedItems)
+                foreach (var item in selected)
                 {
                     target.Add(item);
                 }
@@ -75,25 +75,33 @@ public static class SelectedItemsSync
         }
     }
 
-    private static void CopyToSelector(MultiSelector selector)
+    private static void CopyToSelector(Selector selector)
     {
-        if (GetTarget(selector) is { } target)
+        if (GetTarget(selector) is { } target && SelectedItemsOf(selector) is { } selected)
         {
             Sync(selector, () =>
             {
-                selector.SelectedItems.Clear();
+                selected.Clear();
                 foreach (var item in target)
                 {
                     if (selector.Items.Contains(item))
                     {
-                        selector.SelectedItems.Add(item);
+                        selected.Add(item);
                     }
                 }
             });
         }
     }
 
-    private static void Sync(MultiSelector selector, Action copy)
+    /// <summary>DataGrid und ListBox haben je ein eigenes <c>SelectedItems</c> – es gibt keine gemeinsame Basis dafür.</summary>
+    private static IList? SelectedItemsOf(Selector selector) => selector switch
+    {
+        MultiSelector multi => multi.SelectedItems,
+        ListBox list => list.SelectedItems,
+        _ => null,
+    };
+
+    private static void Sync(Selector selector, Action copy)
     {
         if ((bool)selector.GetValue(IsSyncingProperty))
         {

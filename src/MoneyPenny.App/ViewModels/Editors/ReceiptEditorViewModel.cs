@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -109,12 +107,17 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
     [ObservableProperty]
     public partial bool CreatePending { get; set; }
 
-    [ObservableProperty]
-    public partial bool KeepOnly { get; set; }
-
     /// <summary>Gespeicherter Bon: die Verknüpfung bleibt, wie sie ist.</summary>
     [ObservableProperty]
     public partial bool KeepLink { get; set; }
+
+    /// <summary>Gespeicherter Bon ohne Buchung (aus einer älteren Version): Er muss beim Speichern eine bekommen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanKeepLink))]
+    public partial bool IsUnlinked { get; set; }
+
+    /// <summary>„Verknüpfung beibehalten“ gibt es nur für einen gespeicherten Bon mit Buchung.</summary>
+    public bool CanKeepLink => IsEditMode && !IsUnlinked;
 
     /// <summary>Warnung, wenn derselbe Betrag beim selben Händler schon vor dem Kaufdatum gebucht wurde.</summary>
     [ObservableProperty]
@@ -172,7 +175,8 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
             }
             Show(data.Proposal);
             SourceText = data.TransactionId is null ? "Gespeicherter Bon ohne Buchung" : "Gespeicherter Bon – die verknüpfte Buchung wird mit aufgeteilt";
-            KeepLink = true;
+            IsUnlinked = data.TransactionId is null;
+            KeepLink = !IsUnlinked;
             IsReading = false;
             await SearchCandidatesAsync();
         }
@@ -241,16 +245,20 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
 
         if (IsEditMode)
         {
-            if (LinkToTransaction && !HasCandidates)
+            if (IsUnlinked)
+            {
+                LinkToTransaction = HasCandidates;
+            }
+            else if (LinkToTransaction && !HasCandidates)
             {
                 KeepLink = true;
             }
             return;
         }
-        if (!KeepOnly && (!LinkToTransaction || !HasCandidates))
+        if (!LinkToTransaction || !HasCandidates)
         {
             LinkToTransaction = near.Count > 0;
-            CreatePending = !LinkToTransaction && !KeepOnly;
+            CreatePending = !LinkToTransaction;
         }
     }
 
@@ -276,14 +284,7 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
     {
         try
         {
-            var bytes = await preview.RenderAsync(_content);
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.StreamSource = new MemoryStream(bytes);
-            image.EndInit();
-            image.Freeze();
-            return image;
+            return await preview.RenderImageAsync(_content);
         }
         catch (Exception ex) when (ex is not DomainException)
         {
@@ -312,10 +313,39 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
             : draft.Warnings;
         WarningsText = warnings.Any() ? string.Join(" ", warnings) : null;
 
-        Items.ReplaceWith(proposal.Items.Select(i => new ReceiptItemRowViewModel(i, draft.Merchant, FindCategory(i.CategoryId), ItemsChanged)));
+        Items.ReplaceWith(proposal.Items.Select(i => Track(new ReceiptItemRowViewModel(i, draft.Merchant, FindCategory(i.CategoryId), ItemsChanged,
+            i.Similar?.CategoryId is { } similarCategory ? FindCategory(similarCategory) : null))));
         LinkToTransaction = false;
         ShowCandidates(proposal.Candidates);
         ItemsChanged();
+    }
+
+    private ReceiptItemRowViewModel Track(ReceiptItemRowViewModel row)
+    {
+        row.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ReceiptItemRowViewModel.ArticleName))
+            {
+                SyncArticleName(row);
+            }
+        };
+        return row;
+    }
+
+    /// <summary>
+    /// Steht ein Artikel mehrmals auf dem Bon, gilt ein neuer Name für alle seine Zeilen – es ist derselbe Artikel, der beim
+    /// Speichern umbenannt wird.
+    /// </summary>
+    private void SyncArticleName(ReceiptItemRowViewModel source)
+    {
+        if (source.ArticleId is not { } id)
+        {
+            return;
+        }
+        foreach (var row in Items.Where(r => r != source && r.ArticleId == id && r.ArticleName != source.ArticleName))
+        {
+            row.ArticleName = source.ArticleName;
+        }
     }
 
     private CategoryOption FindCategory(int? id) => Categories.FirstOrDefault(c => c.Id == id) ?? LookupService.NoCategory;
@@ -429,9 +459,17 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
         {
             ReceiptTarget.LinkTransaction => $"Kassenbon übernommen – die Buchung ist nach {Items.Count} Position(en) aufgeteilt.",
             ReceiptTarget.CreatePending => "Kassenbon übernommen und als Vormerkung angelegt – der nächste Kontoauszug bucht sie.",
-            _ => "Kassenbon abgelegt.",
+            _ => "Kassenbon gespeichert.",
         };
+        ResultMessage += RemovedArticlesText(Result.RemovedArticles);
     }
+
+    private static string RemovedArticlesText(IReadOnlyList<string>? names) => names switch
+    {
+        null or [] => "",
+        [var name] => $" Der Artikel „{name}“ stand auf keinem Bon mehr und wurde entfernt.",
+        _ => $" {names.Count} Artikel standen auf keinem Bon mehr und wurden entfernt: {string.Join(", ", names)}.",
+    };
 
     /// <summary>
     /// Wurde die Kategorie bekannter Artikel geändert und stecken sie in weiteren aufgeteilten Buchungen, fragen, ob diese neu
@@ -458,7 +496,7 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
     {
         if (IsEditMode && !LinkToTransaction)
         {
-            return new ReceiptTarget.KeepOnly();
+            return new ReceiptTarget.KeepLink();
         }
         if (LinkToTransaction)
         {
@@ -469,6 +507,6 @@ public sealed partial class ReceiptEditorViewModel(ReceiptService receipts, Rece
         {
             return new ReceiptTarget.CreatePending(SelectedAccount?.Id ?? throw new DomainException("Bitte ein Konto für die Vormerkung wählen."));
         }
-        return new ReceiptTarget.KeepOnly();
+        throw new DomainException("Bitte die passende Buchung wählen oder eine Vormerkung anlegen.");
     }
 }

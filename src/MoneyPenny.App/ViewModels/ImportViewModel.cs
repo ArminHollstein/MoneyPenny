@@ -298,7 +298,8 @@ public sealed partial class ImportViewModel : PageViewModel
             _log.LogInformation("Import {Batch} ({File}, {Account}) rückgängig gemacht: {Removed} Buchung(en) entfernt, {Restored} Vormerkung(en) wiederhergestellt",
                 batch.Id, batch.FileName, batch.AccountName, undo.Removed, undo.PendingRestored);
             Dialogs.ShowSuccess($"{undo.Removed} Buchung(en) entfernt" +
-                                (undo.PendingRestored > 0 ? $", {undo.PendingRestored} wieder als Vormerkung(en) offen." : "."));
+                                (undo.PendingRestored > 0 ? $", {undo.PendingRestored} wieder als Vormerkung(en) offen" : "") +
+                                (undo.ReceiptsKept > 0 ? $", {undo.ReceiptsKept} mit Kassenbon als Vormerkung behalten – der nächste Import bucht sie wieder." : "."));
             Replace(History, await _imports.GetHistoryAsync());
             await LoadImportStatusAsync();
             if (_content is not null)
@@ -316,7 +317,8 @@ public sealed partial class ImportViewModel : PageViewModel
         {
             question += $" {batch.PendingBooked} damit gebuchte Vormerkung(en) werden wieder zu Vormerkungen im Stand vor dem Import.";
         }
-        return question + " Von Hand geänderte Kategorien gehen dabei verloren.";
+        return question + " Buchungen mit Kassenbon bleiben als Vormerkung erhalten, damit der Bon nicht verloren geht."
+                        + " Von Hand geänderte Kategorien gehen dabei verloren.";
     }
 
     [RelayCommand]

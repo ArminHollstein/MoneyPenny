@@ -30,8 +30,10 @@ public sealed record CounterpartSuggestion(int AccountId, string AccountName);
 
 /// <summary>
 /// Vormerkung, die diese Zeile bucht. <see cref="Deviation"/> = Bankbetrag minus vorgemerkter Betrag (0 bei genauem Betrag).
+/// <see cref="IsLate"/>: Die Bank bucht erst nach dem üblichen Datumsfenster – nur vermutlich dieselbe Zahlung, der Nutzer bestätigt.
 /// </summary>
-public sealed record PendingSuggestion(int TransactionId, DateOnly BookingDate, decimal Amount, string Counterparty, decimal Deviation);
+public sealed record PendingSuggestion(int TransactionId, DateOnly BookingDate, decimal Amount, string Counterparty, decimal Deviation,
+    bool IsLate = false);
 
 public sealed record ImportPreviewRow(
     int Index,
@@ -166,7 +168,11 @@ public sealed record ImportResult(int BatchId, int Imported, int TransfersLinked
 }
 
 /// <summary>Ergebnis von „Import rückgängig“: entfernte Buchungen und wieder zu Vormerkungen gewordene.</summary>
-public sealed record ImportUndoResult(int Removed, int PendingRestored);
+/// <summary>
+/// Ergebnis von „Import rückgängig“: entfernte Buchungen, wiederhergestellte Vormerkungen und Buchungen mit Kassenbon, die zur
+/// Vormerkung wurden (<see cref="ReceiptsKept"/>), damit der Bon nicht ohne Buchung zurückbleibt.
+/// </summary>
+public sealed record ImportUndoResult(int Removed, int PendingRestored, int ReceiptsKept = 0);
 
 /// <summary>Automatisch erkanntes Profil und Konto zu einer Datei.</summary>
 public sealed record ImportDetection(ImportProfile? Profile, int? AccountId, string? Iban)

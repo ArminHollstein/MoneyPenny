@@ -15,6 +15,9 @@ public abstract partial class EditorViewModel : ObservableObject
     public abstract string Title { get; }
     public virtual string SaveButtonText => "_Speichern";
 
+    /// <summary>Text des Knopfs, der ohne Speichern schließt – „Schließen“ bei Dialogen, die nur etwas zeigen.</summary>
+    public virtual string CancelButtonText => "_Abbrechen";
+
     /// <summary>Ohne Hauptaktion (z. B. wenn es nichts zuzuordnen gibt) bleibt nur „Abbrechen“ und ggf. die Nebenaktion.</summary>
     public virtual bool ShowSaveButton => true;
 

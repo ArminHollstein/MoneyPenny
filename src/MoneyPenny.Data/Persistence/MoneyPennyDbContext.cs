@@ -33,6 +33,8 @@ public class MoneyPennyDbContext(DbContextOptions<MoneyPennyDbContext> options) 
     public DbSet<ReceiptItem> ReceiptItems => Set<ReceiptItem>();
     public DbSet<ReceiptImage> ReceiptImages => Set<ReceiptImage>();
     public DbSet<Article> Articles => Set<Article>();
+    public DbSet<ArticleAlias> ArticleAliases => Set<ArticleAlias>();
+    public DbSet<DismissedArticlePair> DismissedArticlePairs => Set<DismissedArticlePair>();
     public DbSet<ReceiptFile> ReceiptFiles => Set<ReceiptFile>();
     public DbSet<ReceiptProfile> ReceiptProfiles => Set<ReceiptProfile>();
     public DbSet<TextReplacement> TextReplacements => Set<TextReplacement>();

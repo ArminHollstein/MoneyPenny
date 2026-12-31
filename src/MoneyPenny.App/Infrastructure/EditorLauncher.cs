@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using MoneyPenny.App.ViewModels.Editors;
 using MoneyPenny.Application.Abstractions;
+using MoneyPenny.Application.Categories;
 using MoneyPenny.Application.Importing;
 using MoneyPenny.Application.Investments;
 using MoneyPenny.Application.Investments.Documents;
+using MoneyPenny.Application.Receipts;
 using MoneyPenny.Application.Transactions;
 using MoneyPenny.Domain.Banking;
 using MoneyPenny.Domain.Importing;
@@ -157,6 +159,14 @@ public sealed class EditorLauncher(IServiceProvider services, DialogService dial
         return dialogs.ShowEditor(editor);
     }
 
+    /// <summary>Bietet die unbenutzten Kategorien zum Entfernen an; liefert die Anzahl entfernter Kategorien oder <c>null</c> bei Abbruch.</summary>
+    public int? RemoveUnusedCategories(IReadOnlyList<UnusedCategory> unused)
+    {
+        var editor = Create<CategoryCleanupViewModel>();
+        editor.Initialize(unused);
+        return dialogs.ShowEditor(editor) ? editor.DeletedCount : null;
+    }
+
     /// <summary>Öffnet den Profil-Editor; mit <paramref name="sample"/> werden die Spalten aus der Datei angeboten. Liefert die Id des gespeicherten Profils.</summary>
     public Task<int?> EditImportProfileAsync(ImportProfile? profile, byte[]? sample)
     {
@@ -286,6 +296,49 @@ public sealed class EditorLauncher(IServiceProvider services, DialogService dial
         var editor = Create<ArticleEditorViewModel>();
         await editor.InitializeAsync(article, all);
         return dialogs.ShowEditor(editor) ? editor.ResultMessage : null;
+    }
+
+    /// <summary>
+    /// Eine Kategorie für mehrere Artikel; liefert die gewählte Kategorie und die neu aufgeteilten Buchungen oder <c>null</c> bei
+    /// Abbruch.
+    /// </summary>
+    public async Task<(CategoryOption Category, IReadOnlyList<int> ResplitIds)?> AssignArticleCategoryAsync(
+        IReadOnlyList<Application.Receipts.ArticleOverview> articles)
+    {
+        var editor = Create<ArticleCategoryAssignViewModel>();
+        await editor.InitializeAsync(articles);
+        return dialogs.ShowEditor(editor) ? (editor.SelectedCategory!, editor.ResplitIds) : null;
+    }
+
+    /// <summary>
+    /// Mehrere Artikel zu einem zusammenführen; liefert den Namen des Ziels und die neu aufgeteilten Buchungen oder <c>null</c> bei
+    /// Abbruch.
+    /// </summary>
+    public async Task<(string TargetName, IReadOnlyList<int> ResplitIds)?> MergeArticlesAsync(IReadOnlyList<ViewModels.ArticleRow> rows)
+    {
+        var editor = Create<ArticleMergeViewModel>();
+        await editor.InitializeAsync(rows);
+        return dialogs.ShowEditor(editor) ? (editor.ResultName!, editor.ResplitIds) : null;
+    }
+
+    /// <summary>
+    /// Mögliche Doppelte zum Zusammenführen oder Verwerfen; liefert den Dialog mit dem Ergebnis (zusammengeführt, neu aufgeteilt,
+    /// geändert) – er schließt immer mit „Schließen“.
+    /// </summary>
+    public ArticleDuplicatesViewModel ShowPossibleDuplicates(IReadOnlyList<PossibleDuplicate> duplicates, IReadOnlyList<ViewModels.ArticleRow> rows)
+    {
+        var editor = Create<ArticleDuplicatesViewModel>();
+        editor.Initialize(duplicates, rows);
+        dialogs.ShowEditor(editor);
+        return editor;
+    }
+
+    /// <summary>Bonbild groß ansehen (mit Zoom).</summary>
+    public void ShowReceiptImage(System.Windows.Media.ImageSource image, string? caption)
+    {
+        var viewer = Create<ReceiptImageViewModel>();
+        viewer.Initialize(image, caption);
+        dialogs.ShowEditor(viewer);
     }
 
     /// <summary>Budget anlegen oder bearbeiten; neue Budgets beginnen im angezeigten Monat.</summary>

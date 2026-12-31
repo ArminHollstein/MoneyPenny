@@ -138,6 +138,9 @@ public interface ICategoryRepository
     Task<Category?> FindAsync(int id, CancellationToken ct = default);
     Task<CategoryUsage> GetUsageAsync(IReadOnlyCollection<int> categoryIds, CancellationToken ct = default);
 
+    /// <summary>Ids aller Kategorien, auf die direkt etwas verweist: Buchungsanteile, Regeln, Budgets, Artikel, Daueraufträge.</summary>
+    Task<HashSet<int>> GetReferencedIdsAsync(CancellationToken ct = default);
+
     /// <summary>Hängt Buchungsanteile und Regeln an eine andere Kategorie um (oder entfernt die Kategorie bei <c>null</c>).</summary>
     Task ReassignAsync(IReadOnlyCollection<int> fromIds, int? toId, CancellationToken ct = default);
     void Add(Category category);
@@ -154,7 +157,7 @@ public readonly record struct CategoryUsage(int Splits, int Rules, int Budgets, 
 /// direkt darunter (<see cref="Discount"/>, negativ) schon abgezogen; <see cref="UnitPrice"/> bleibt der reguläre Preis.
 /// </summary>
 public sealed record ArticlePurchase(int ArticleId, int ReceiptId, DateOnly Date, string Merchant, decimal Amount, decimal? Quantity,
-    decimal UnitPrice, decimal Discount = 0);
+    decimal UnitPrice, decimal Discount = 0, decimal ReceiptTotal = 0);
 
 public interface IRuleRepository
 {
@@ -195,13 +198,24 @@ public interface IReceiptRepository
     Task<List<Receipt>> GetLinkedWithArticlesAsync(IReadOnlyCollection<int> articleIds, int? exceptReceiptId, CancellationToken ct = default);
     Task<bool> IsTransactionLinkedAsync(int transactionId, CancellationToken ct = default);
 
+    /// <summary>Bons ohne Buchung samt Positionen (ohne Artikel und Bilder).</summary>
+    Task<List<Receipt>> GetUnlinkedAsync(CancellationToken ct = default);
+
     /// <summary>Alle Bonpositionen mit Artikel, samt Kaufdatum und Händler – Grundlage für Artikelübersicht und Preisverlauf.</summary>
     Task<List<ArticlePurchase>> GetPurchasesAsync(int? articleId = null, CancellationToken ct = default);
 
     /// <summary>Positionen eines Artikels zum Ändern (Zusammenführen).</summary>
     Task<List<ReceiptItem>> GetItemsOfArticleAsync(int articleId, CancellationToken ct = default);
 
+    /// <summary>Die Artikel unter <paramref name="articleIds"/>, die auf keinem Bon mehr stehen.</summary>
+    Task<List<Article>> GetUnusedArticlesAsync(IReadOnlyCollection<int> articleIds, CancellationToken ct = default);
+
     void RemoveArticle(Article article);
+
+    /// <summary>Paare ähnlicher Artikel, die der Nutzer als „nicht doppelt“ markiert hat.</summary>
+    Task<List<DismissedArticlePair>> GetDismissedArticlePairsAsync(CancellationToken ct = default);
+
+    void AddDismissedArticlePair(DismissedArticlePair pair);
 
     /// <summary>Hashes aller übernommenen oder ignorierten Bon-Dateien.</summary>
     Task<HashSet<string>> GetKnownFileHashesAsync(CancellationToken ct = default);

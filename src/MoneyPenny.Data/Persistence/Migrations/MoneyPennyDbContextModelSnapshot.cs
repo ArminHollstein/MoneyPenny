@@ -686,6 +686,55 @@ namespace MoneyPenny.Data.Persistence.Migrations
                     b.ToTable("Articles");
                 });
 
+            modelBuilder.Entity("MoneyPenny.Domain.Receipts.ArticleAlias", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MerchantKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId");
+
+                    b.HasIndex("Key", "MerchantKey");
+
+                    b.ToTable("ArticleAliases");
+                });
+
+            modelBuilder.Entity("MoneyPenny.Domain.Receipts.DismissedArticlePair", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FirstArticleId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SecondArticleId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SecondArticleId");
+
+                    b.HasIndex("FirstArticleId", "SecondArticleId")
+                        .IsUnique();
+
+                    b.ToTable("DismissedArticlePairs");
+                });
+
             modelBuilder.Entity("MoneyPenny.Domain.Receipts.Receipt", b =>
                 {
                     b.Property<int>("Id")
@@ -1286,12 +1335,36 @@ namespace MoneyPenny.Data.Persistence.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("MoneyPenny.Domain.Receipts.ArticleAlias", b =>
+                {
+                    b.HasOne("MoneyPenny.Domain.Receipts.Article", null)
+                        .WithMany("Aliases")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MoneyPenny.Domain.Receipts.DismissedArticlePair", b =>
+                {
+                    b.HasOne("MoneyPenny.Domain.Receipts.Article", null)
+                        .WithMany()
+                        .HasForeignKey("FirstArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MoneyPenny.Domain.Receipts.Article", null)
+                        .WithMany()
+                        .HasForeignKey("SecondArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MoneyPenny.Domain.Receipts.Receipt", b =>
                 {
                     b.HasOne("MoneyPenny.Domain.Transactions.Transaction", null)
                         .WithMany()
                         .HasForeignKey("TransactionId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("MoneyPenny.Domain.Receipts.ReceiptFile", b =>
@@ -1447,6 +1520,11 @@ namespace MoneyPenny.Data.Persistence.Migrations
             modelBuilder.Entity("MoneyPenny.Domain.Categories.Category", b =>
                 {
                     b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("MoneyPenny.Domain.Receipts.Article", b =>
+                {
+                    b.Navigation("Aliases");
                 });
 
             modelBuilder.Entity("MoneyPenny.Domain.Receipts.Receipt", b =>

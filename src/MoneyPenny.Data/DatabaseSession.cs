@@ -105,6 +105,8 @@ public sealed class DatabaseSession : IDatabaseSession, IReadOnlyDatabaseSession
 
     public string? LastRestoreCopy { get; private set; }
 
+    public int ResplitReceiptBookings { get; private set; }
+
     internal async Task<RestoreResult> RestoreAsync(string backupPath, string password, CancellationToken ct)
     {
         if (!File.Exists(backupPath))
@@ -179,12 +181,17 @@ public sealed class DatabaseSession : IDatabaseSession, IReadOnlyDatabaseSession
         // Nur auf den Schreibwegen (Anlegen, Entsperren, Wiederherstellen) – das schreibgeschützte Öffnen fasst keine Datei an.
         SafetyCopies.RenameLegacyCopies(DatabasePath);
         await using var db = CreateContext();
-        if (copyBeforeMigration && (await db.Database.GetPendingMigrationsAsync(ct)).Any())
+        var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
+        if (copyBeforeMigration && pending.Count > 0)
         {
             LastUpdateCopy = await Task.Run(() => SafetyCopies.Create(ConnectionString, DatabasePath, SafetyCopies.BeforeUpdate), ct);
         }
         await db.Database.MigrateAsync(ct);
         await DataSeeder.SeedAsync(db, ct);
+        if (pending.Any(m => m.EndsWith("_" + ReceiptBookingResplit.Migration, StringComparison.Ordinal)))
+        {
+            ResplitReceiptBookings = await ReceiptBookingResplit.RunAsync(db, ct);
+        }
     }
 
     /// <summary>

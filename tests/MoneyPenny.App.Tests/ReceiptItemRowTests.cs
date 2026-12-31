@@ -16,16 +16,58 @@ public class ReceiptItemRowTests
         new(draft, articleId, "Milch 1,5%", 3, match);
 
     [Fact]
-    public void KnownArticle_StaysLinked_UntilRenamed()
+    public void KnownArticle_StaysLinked_AndANewNameRenamesIt()
     {
         var row = Row(Proposed(new DraftItem("MILCH 1,5% 1L", 1.09m) { Quantity = 2, UnitPrice = 0.55m }));
 
         Assert.Equal(new ReceiptItemInput("MILCH 1,5% 1L", 1.09m, 7, "Milch 1,5%", 3, 2, 0.55m), row.ToInput());
+        Assert.False(row.IsRenamed);
 
         row.ArticleName = "Haltbare Milch";
 
-        Assert.False(row.IsKnownArticle);
-        Assert.Null(row.ToInput().ArticleId);
+        Assert.True(row.IsRenamed);
+        Assert.StartsWith("Benennt „Milch 1,5%“ auf allen Bons um", row.HintText);
+        Assert.Equal((7, "Haltbare Milch"), (row.ToInput().ArticleId, row.ToInput().ArticleName));
+
+        row.ArticleName = "";
+        Assert.Equal((7, "Milch 1,5%"), (row.ToInput().ArticleId, row.ToInput().ArticleName)); // leer: Name bleibt
+    }
+
+    [Fact]
+    public void SimilarArticle_IsOnlyOffered_UntilAccepted()
+    {
+        var drugstore = new CategoryOption(5, "Drogerie", "Drogerie", 0, null, null);
+        var item = new ProposedItem(new DraftItem("Apfel gron", 2.49m), null, "Apfel gron", 3, ArticleMatch.MerchantHistory)
+        {
+            Similar = new SimilarArticleSuggestion(11, "Apfel grün", 5, "APFEL GRUEN"),
+        };
+        var row = new ReceiptItemRowViewModel(item, "Musterladen", Food, () => { }, drugstore);
+
+        Assert.True(row.HasSimilar);
+        Assert.Equal("Ähnlich: „Apfel grün“ – übernehmen", row.SimilarText);
+        Assert.Contains("APFEL GRUEN", row.SimilarToolTip);
+        Assert.Equal((null, "Apfel gron"), (row.ToInput().ArticleId, row.ToInput().ArticleName)); // ohne Klick: neuer Artikel
+
+        row.AcceptSimilarCommand.Execute(null);
+
+        Assert.False(row.HasSimilar);
+        Assert.False(row.IsRenamed);
+        Assert.Null(row.ChangedArticleId);
+        Assert.Equal(new ReceiptItemInput("Apfel gron", 2.49m, 11, "Apfel grün", 5, 1, 2.49m), row.ToInput());
+    }
+
+    [Fact]
+    public void SimilarArticle_IsNotOfferedOnADiscountRow()
+    {
+        var item = new ProposedItem(new DraftItem("Apfel gron", 2.49m), null, "Apfel gron", 3, ArticleMatch.None)
+        {
+            Similar = new SimilarArticleSuggestion(11, "Apfel grün", null, "APFEL GRUEN"),
+        };
+        var row = Row(item);
+
+        row.ToggleDiscountCommand.Execute(null);
+
+        Assert.False(row.HasSimilar);
     }
 
     [Fact]
