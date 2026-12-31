@@ -9,8 +9,8 @@ using MoneyPenny.Domain.Common;
 namespace MoneyPenny.App.ViewModels.Editors;
 
 /// <summary>
-/// Eine Position im Bon-Dialog. Ein erkannter Artikel bleibt verknüpft, solange sein Name unverändert ist; ein neuer Name
-/// legt einen neuen Artikel an. Die gewählte Kategorie gilt für den Artikel. Ohne erkannte Menge gilt 1 Stück zum Betrag.
+/// Eine Position im Bon-Dialog. Ein erkannter Artikel bleibt verknüpft; ein neuer Name benennt ihn auf allen Bons um (heißt schon
+/// ein anderer Artikel so, gehört die Position zu ihm). Die gewählte Kategorie gilt für den Artikel. Ohne erkannte Menge gilt 1 Stück zum Betrag.
 /// Betrag = Menge × Einzelpreis: Menge oder Einzelpreis ändern rechnet den Betrag neu, den Betrag ändern den Einzelpreis.
 /// Eine Rabattzeile (<see cref="IsDiscount"/>) hat weder Artikel noch Kategorie; sie zählt zur Position darüber.
 /// </summary>
@@ -18,16 +18,22 @@ public sealed partial class ReceiptItemRowViewModel : ObservableObject
 {
     /// <summary>Erst nach dem Vorbelegen gesetzt, damit das Anlegen der Zeile keine Summenberechnung auslöst.</summary>
     private Action _changed = () => { };
-    private readonly int? _articleId;
-    private readonly string _knownArticleName;
-    private readonly int? _knownCategoryId;
+    private int? _articleId;
+    private string _knownArticleName;
+    private int? _knownCategoryId;
+    private readonly SimilarArticleSuggestion? _similar;
+    private readonly CategoryOption? _similarCategory;
 
     /// <summary>Verhindert, dass sich Betrag und Einzelpreis beim Vorbelegen oder gegenseitigen Nachrechnen hochschaukeln.</summary>
     private bool _syncing = true;
 
-    public ReceiptItemRowViewModel(ProposedItem? item, string merchant, CategoryOption category, Action changed)
+    /// <param name="similarCategory">Kategorie des ähnlichen Artikels (<see cref="ProposedItem.Similar"/>), falls er eine hat.</param>
+    public ReceiptItemRowViewModel(ProposedItem? item, string merchant, CategoryOption category, Action changed,
+        CategoryOption? similarCategory = null)
     {
         _articleId = item?.ArticleId;
+        _similar = item?.Similar;
+        _similarCategory = similarCategory;
         IsDiscount = item?.Draft.Kind == DraftItemKind.Discount;
         _knownArticleName = item?.ArticleName ?? "";
         _knownCategoryId = item?.CategoryId;
@@ -48,8 +54,44 @@ public sealed partial class ReceiptItemRowViewModel : ObservableObject
     public partial string Text { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsKnownArticle))]
+    [NotifyPropertyChangedFor(nameof(IsRenamed), nameof(HintText))]
     public partial string ArticleName { get; set; }
+
+    /// <summary>Id des erkannten Artikels – der Dialog gleicht damit den Namen in weiteren Zeilen desselben Artikels an.</summary>
+    public int? ArticleId => _articleId;
+
+    /// <summary>Ein ähnlicher vorhandener Artikel ist vorgeschlagen und noch nicht übernommen.</summary>
+    public bool HasSimilar => _similar is not null && _articleId is null && !IsDiscount;
+
+    public string? SimilarText => _similar is { } s ? $"Ähnlich: „{s.Name}“ – übernehmen" : null;
+
+    public string? SimilarToolTip => _similar is { } s
+        ? $"Ein vorhandener Artikel hat einen ähnlichen Bontext („{s.ReceiptText}“) – vermutlich ein Lesefehler oder eine andere " +
+          "Abkürzung. Übernehmen ordnet die Position diesem Artikel zu, und er erkennt diesen Bontext künftig. Ohne Klick entsteht ein neuer Artikel."
+        : null;
+
+    /// <summary>Den vorgeschlagenen ähnlichen Artikel übernehmen: Name und Kategorie wie dort, beim Speichern lernt er den Bontext.</summary>
+    [RelayCommand]
+    private void AcceptSimilar()
+    {
+        if (_similar is not { } similar)
+        {
+            return;
+        }
+        _articleId = similar.ArticleId;
+        _knownArticleName = similar.Name;
+        _knownCategoryId = similar.CategoryId;
+        ArticleName = similar.Name;
+        if (_similarCategory is { } category)
+        {
+            SelectedCategory = category;
+        }
+        _hint = "Ähnlicher Artikel übernommen – er lernt diesen Bontext";
+        OnPropertyChanged(nameof(ArticleId));
+        OnPropertyChanged(nameof(HasSimilar));
+        OnPropertyChanged(nameof(IsRenamed));
+        OnPropertyChanged(nameof(HintText));
+    }
 
     [ObservableProperty]
     public partial string AmountText { get; set; }
@@ -66,7 +108,7 @@ public sealed partial class ReceiptItemRowViewModel : ObservableObject
 
     /// <summary>Rabatt zur Position darüber: ohne Artikel, die Kategorie kommt beim Aufteilen von der Position darüber.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsArticle), nameof(HintText))]
+    [NotifyPropertyChangedFor(nameof(IsArticle), nameof(HintText), nameof(HasSimilar))]
     public partial bool IsDiscount { get; set; }
 
     public bool IsArticle => !IsDiscount;
@@ -78,15 +120,21 @@ public sealed partial class ReceiptItemRowViewModel : ObservableObject
     /// <summary>Kaum Text, unplausibler Betrag oder Preis aus der Summe ergänzt – hervorgehoben zum Prüfen.</summary>
     public bool IsUncertain { get; }
 
-    private readonly string? _hint;
+    private string? _hint;
 
-    /// <summary>Herkunft der Kategorie oder Prüfhinweis; bei einer Rabattzeile zeigt der Dialog stattdessen die geerbte Kategorie.</summary>
-    public string? HintText => IsDiscount ? null : _hint;
+    /// <summary>
+    /// Herkunft der Kategorie oder Prüfhinweis; bei einem umbenannten Artikel, was das Speichern bewirkt. Bei einer Rabattzeile
+    /// zeigt der Dialog stattdessen die geerbte Kategorie.
+    /// </summary>
+    public string? HintText => IsDiscount ? null
+        : IsRenamed ? $"Benennt „{_knownArticleName}“ auf allen Bons um – heißt schon ein anderer Artikel so, gehört die Position zu ihm"
+        : _hint;
 
-    public bool IsKnownArticle => _articleId is not null && ArticleName == _knownArticleName;
+    /// <summary>Erkannter Artikel mit geändertem Namen – wird beim Speichern umbenannt.</summary>
+    public bool IsRenamed => _articleId is not null && !string.IsNullOrWhiteSpace(ArticleName) && ArticleName.Trim() != _knownArticleName;
 
     /// <summary>Vorhandener Artikel, dessen Kategorie hier geändert wurde – betrifft auch andere Bons mit diesem Artikel.</summary>
-    public int? ChangedArticleId => IsKnownArticle && SelectedCategory?.Id != _knownCategoryId ? _articleId : null;
+    public int? ChangedArticleId => _articleId is not null && SelectedCategory?.Id != _knownCategoryId ? _articleId : null;
 
     public decimal? Amount => AmountParser.ParseOrNull(AmountText);
 
@@ -169,7 +217,7 @@ public sealed partial class ReceiptItemRowViewModel : ObservableObject
         {
             return new ReceiptItemInput(Text.Trim(), amount, null, "", null, IsDiscount: true);
         }
-        var name = string.IsNullOrWhiteSpace(ArticleName) ? Text : ArticleName;
+        var name = !string.IsNullOrWhiteSpace(ArticleName) ? ArticleName : _articleId is not null ? _knownArticleName : Text;
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new DomainException("Jede Position braucht einen Text oder Artikelnamen.");
@@ -184,7 +232,7 @@ public sealed partial class ReceiptItemRowViewModel : ObservableObject
         }
         var quantity = Quantity ?? 1m;
         var unitPrice = UnitPrice ?? UnitPriceOf(amount, quantity);
-        return new ReceiptItemInput(Text.Trim(), amount, IsKnownArticle ? _articleId : null, name.Trim(), SelectedCategory?.Id, quantity, unitPrice);
+        return new ReceiptItemInput(Text.Trim(), amount, _articleId, name.Trim(), SelectedCategory?.Id, quantity, unitPrice);
     }
 
     private static string? Hint(ProposedItem item, string merchant) => item switch

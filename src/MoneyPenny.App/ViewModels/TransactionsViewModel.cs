@@ -9,6 +9,7 @@ using MoneyPenny.Application.Counterparties;
 using MoneyPenny.Application.Formatting;
 using MoneyPenny.Application.Investments;
 using MoneyPenny.Application.Navigation;
+using MoneyPenny.Application.Receipts;
 using MoneyPenny.Application.Reports;
 using MoneyPenny.Application.Transactions;
 using MoneyPenny.Application.Transactions.Search;
@@ -37,6 +38,7 @@ public enum ChangedFilter
 public sealed partial class TransactionsViewModel : PageViewModel, IFilterState
 {
     private readonly TransactionService _transactions;
+    private readonly ReceiptService _receipts;
     private readonly SecurityTransactionService _depotTransactions;
     private readonly INavigationService _navigation;
     private readonly LookupService _lookup;
@@ -49,9 +51,10 @@ public sealed partial class TransactionsViewModel : PageViewModel, IFilterState
 
     public TransactionsViewModel(TransactionService transactions, SecurityTransactionService depotTransactions, LookupService lookup,
         EditorLauncher editors, CashflowReportService reports, INavigationService navigation, DialogService dialogs,
-        CounterpartyLinkService counterpartyLinks, SearchCompletionService searchCompletion)
+        CounterpartyLinkService counterpartyLinks, SearchCompletionService searchCompletion, ReceiptService receipts)
         : base(dialogs)
     {
+        _receipts = receipts;
         _searchCompletion = searchCompletion;
         _counterpartyLinks = counterpartyLinks;
         _navigation = navigation;
@@ -470,6 +473,12 @@ public sealed partial class TransactionsViewModel : PageViewModel, IFilterState
         }
     }
 
+    /// <summary>Hinweis für die Rückfrage: Ein verknüpfter Kassenbon wird mit gelöscht – ohne Buchung gibt es keinen Bon.</summary>
+    private async Task<string> ReceiptNoteAsync(int transactionId) =>
+        await _receipts.GetForTransactionAsync(transactionId) is { } receipt
+            ? $"\n\nDer Kassenbon vom {receipt.PurchaseDate:dd.MM.yyyy} ({receipt.Merchant}, {receipt.ItemCount} Positionen) wird mit gelöscht."
+            : "";
+
     /// <summary>Löschen bewusst nur einzeln – bei Mehrfachauswahl würde Entf sonst still nur eine der markierten Buchungen treffen.</summary>
     private bool CanDelete(TransactionListItem? item) => item is not null && SelectedItems.Count <= 1;
 
@@ -487,7 +496,7 @@ public sealed partial class TransactionsViewModel : PageViewModel, IFilterState
         }
         var what = item.Kind == TransactionKind.Transfer ? "Umbuchung (beide Seiten)" : "Buchung";
         if (!await Dialogs.ConfirmAsync($"{what} löschen",
-                $"{item.BookingDate:dd.MM.yyyy} · {item.Counterparty} · {MoneyFormat.Format(item.Amount)}\n\nWirklich löschen?",
+                $"{item.BookingDate:dd.MM.yyyy} · {item.Counterparty} · {MoneyFormat.Format(item.Amount)}{await ReceiptNoteAsync(item.Id)}\n\nWirklich löschen?",
                 "_Löschen", destructive: true))
         {
             return;

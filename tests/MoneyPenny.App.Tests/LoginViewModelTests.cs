@@ -39,6 +39,7 @@ public class LoginViewModelTests
         public bool IsUnlocked { get; private set; }
         public string? LastUpdateCopy => null;
         public string? LastRestoreCopy => null;
+        public int ResplitReceiptBookings => 0;
 
         public Task CreateAsync(string password, CancellationToken ct = default) => Task.CompletedTask;
 

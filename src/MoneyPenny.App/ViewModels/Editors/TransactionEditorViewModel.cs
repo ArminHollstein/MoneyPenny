@@ -8,6 +8,7 @@ using MoneyPenny.Application.Receipts;
 using MoneyPenny.Application.Transactions;
 using MoneyPenny.Domain.Categorization;
 using MoneyPenny.Domain.Common;
+using MoneyPenny.Domain.Receipts;
 using MoneyPenny.Domain.Transactions;
 
 namespace MoneyPenny.App.ViewModels.Editors;
@@ -136,6 +137,7 @@ public sealed partial class TransactionEditorViewModel(
             await EnsureCategoriesKnownAsync(details.Transaction);
             LoadFrom(details.Transaction);
             Receipt = await receipts.GetForTransactionAsync(details.Transaction.Id);
+            await ShowReceiptArticlesAsync(details.Transaction.Id);
             await LoadSuggestionAsync(details.Transaction.Id);
         }
         _ready = true;
@@ -412,17 +414,34 @@ public sealed partial class TransactionEditorViewModel(
         IsSplit = false;
         SplitLines.Clear();
         LoadSplits(updated);
+        await ShowReceiptArticlesAsync(id);
         NotifySplitChanged();
     }
 
-    /// <summary>Verknüpfung lösen: Der Bon bleibt mit seinen Artikeln erhalten, die Aufteilung der Buchung auch.</summary>
-    [RelayCommand]
-    private async Task UnlinkReceiptAsync()
+    /// <summary>
+    /// Bei einer Buchung mit Bon steht an jeder Zeile der Artikel ihrer Bon-Position. Auch eine Buchung mit nur einer Position
+    /// erscheint dafür als Aufteilung – zu ändern ist ohnehin nichts, Betrag und Aufteilung kommen aus dem Bon.
+    /// </summary>
+    private async Task ShowReceiptArticlesAsync(int transactionId)
     {
-        if (Receipt is { } receipt)
+        if (Receipt is null || await receipts.GetSplitArticlesAsync(transactionId) is not { } articles)
         {
-            await receipts.UnlinkAsync(receipt.ReceiptId);
-            Receipt = null;
+            return;
+        }
+        if (!IsSplit && articles.Count == 1)
+        {
+            SplitLines.Add(new SplitLineViewModel(NotifySplitChanged) { AmountText = AmountText, SelectedCategory = SelectedCategory });
+            IsSplit = true;
+        }
+        if (articles.Count != SplitLines.Count)
+        {
+            return;
+        }
+        for (var i = 0; i < articles.Count; i++)
+        {
+            var line = SplitLines[i];
+            line.ArticleName = articles[i]?.Name ?? line.Note ?? ReceiptSplitBuilder.DeviationNote;
+            line.IsDiscount = articles[i]?.IsDiscount ?? false;
         }
     }
 

@@ -1,5 +1,6 @@
 using MoneyPenny.Application.Abstractions;
 using MoneyPenny.Application.Banking;
+using MoneyPenny.Application.Receipts;
 using MoneyPenny.Domain.Banking;
 using MoneyPenny.Domain.Categories;
 using MoneyPenny.Domain.Common;
@@ -138,7 +139,15 @@ public sealed class TransactionService(IUnitOfWorkFactory uowFactory)
         transaction.Purpose = draft.Purpose.Trim();
         transaction.BookingText = NullIfEmpty(draft.BookingText);
         transaction.Notes = NullIfEmpty(draft.Notes);
-        transaction.SetAmountAndSplits(draft.Amount, draft.Splits);
+        if (draft.Id is not null && await uow.Receipts.FindByTransactionAsync(transaction.Id, ct) is { } receipt)
+        {
+            // Betrag und Aufteilung kommen aus dem Bon – der Dialog sperrt sie, eine Zeile je Bon-Position bleibt so erhalten.
+            transaction.SetAmountAndSplits(transaction.Amount, ReceiptSplitting.Splits(receipt, transaction.Amount));
+        }
+        else
+        {
+            transaction.SetAmountAndSplits(draft.Amount, draft.Splits);
+        }
         transaction.Tags = await uow.Tags.GetOrCreateAsync(draft.Tags, ct);
         SetPending(transaction, draft.IsPending);
 
@@ -217,7 +226,10 @@ public sealed class TransactionService(IUnitOfWorkFactory uowFactory)
         }
     }
 
-    /// <summary>Löscht eine Buchung; bei Umbuchungen auch die Gegenbuchung.</summary>
+    /// <summary>
+    /// Löscht eine Buchung; bei Umbuchungen auch die Gegenbuchung. Ein verknüpfter Kassenbon wird mit gelöscht – einen Bon ohne
+    /// Buchung gibt es nicht –, Artikel, die danach auf keinem Bon mehr stehen, ebenso.
+    /// </summary>
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var uow = uowFactory.Create();
@@ -242,7 +254,16 @@ public sealed class TransactionService(IUnitOfWorkFactory uowFactory)
             touched.Add(transaction.AccountId);
             uow.Transactions.Remove(transaction);
         }
+        var receipt = await uow.Receipts.FindByTransactionAsync(id, ct);
+        if (receipt is not null)
+        {
+            uow.Receipts.Remove(receipt);
+        }
         await SaveAndRefreshPensionsAsync(uow, touched, ct);
+        if (receipt is not null)
+        {
+            await UnusedArticles.RemoveAsync(uow, ReceiptService.ArticleIdsOf(receipt), ct);
+        }
     }
 
     /// <summary>Wendet die Regeln auf alle unkategorisierten Buchungen an und liefert die kategorisierten Buchungen.</summary>

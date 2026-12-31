@@ -127,14 +127,13 @@ public class AccessKeyTests
         }
     }
 
-    /// <summary>Jede Dialogvorlage zusammen mit der Fußleiste ihres Dialogs: „Abbrechen“ und dem Text des Hauptbuttons.</summary>
+    /// <summary>Jede Dialogvorlage zusammen mit der Fußleiste ihres Dialogs: „Abbrechen“ (bzw. „Schließen“) und dem Text des Hauptbuttons.</summary>
     private static IEnumerable<Entry> EditorTemplateEntries(string file)
     {
         var root = XDocument.Load(file).Root!;
         foreach (var template in root.Elements().Where(e => e.Name.LocalName == "DataTemplate"))
         {
             var scope = $"/{template.Attribute("DataType")?.Value}/";
-            yield return new Entry("EditorTemplates.xaml", scope, "_Abbrechen", 'a');
             foreach (var footer in FooterTexts(template.Attribute("DataType")?.Value))
             {
                 yield return new Entry("EditorTemplates.xaml", scope, footer, KeyOf(footer));
@@ -152,10 +151,14 @@ public class AccessKeyTests
         var type = typeof(EditorViewModel).Assembly.GetTypes().FirstOrDefault(t => t.Name == typeName);
         if (type is null || !typeof(EditorViewModel).IsAssignableFrom(type))
         {
+            yield return "_Abbrechen";
             yield break;
         }
         var editor = (EditorViewModel)RuntimeHelpers.GetUninitializedObject(type);
-        foreach (var text in new[] { TryGet(() => editor.SaveButtonText), TryGet(() => editor.SecondaryButtonText) })
+        // Ein Dialog, der nie speichert (z. B. die Bild-Großansicht), zeigt den Hauptbutton nicht – sein Text zählt dann nicht. Hängt
+        // ShowSaveButton vom Inhalt ab, wirft es am leeren Objekt, und der Text wird geprüft.
+        var saveText = TryGet<bool?>(() => editor.ShowSaveButton) == false ? null : TryGet(() => editor.SaveButtonText);
+        foreach (var text in new[] { TryGet(() => editor.CancelButtonText) ?? "_Abbrechen", saveText, TryGet(() => editor.SecondaryButtonText) })
         {
             if (text is not null)
             {
@@ -164,7 +167,7 @@ public class AccessKeyTests
         }
     }
 
-    private static string? TryGet(Func<string?> getter)
+    private static T? TryGet<T>(Func<T?> getter)
     {
         try
         {
@@ -172,7 +175,7 @@ public class AccessKeyTests
         }
         catch (Exception)
         {
-            return null;
+            return default;
         }
     }
 

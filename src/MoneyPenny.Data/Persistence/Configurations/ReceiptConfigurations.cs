@@ -11,7 +11,8 @@ internal sealed class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
     {
         b.Property(x => x.Merchant).HasMaxLength(200);
         // Wird die Buchung gelöscht, bleibt der Bon samt Artikeln und Preisen erhalten – nur ohne Verknüpfung.
-        b.HasOne<Transaction>().WithMany().HasForeignKey(x => x.TransactionId).OnDelete(DeleteBehavior.SetNull);
+        // Ein Bon gehört immer zu einer Buchung: Verschwindet sie (auch mit ihrem Konto), verschwindet er mit.
+        b.HasOne<Transaction>().WithMany().HasForeignKey(x => x.TransactionId).OnDelete(DeleteBehavior.Cascade);
         b.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Cascade);
         b.HasMany(x => x.Images).WithOne().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => x.TransactionId);
@@ -71,6 +72,28 @@ internal sealed class ArticleConfiguration : IEntityTypeConfiguration<Article>
         b.Property(x => x.Key).HasMaxLength(200);
         b.Property(x => x.MerchantKey).HasMaxLength(200);
         b.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.SetNull);
+        b.HasIndex(x => new { x.Key, x.MerchantKey });
+        b.HasMany(x => x.Aliases).WithOne().HasForeignKey(x => x.ArticleId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>Verschwindet einer der beiden Artikel (gelöscht oder zusammengeführt), entfällt auch die Markierung.</summary>
+internal sealed class DismissedArticlePairConfiguration : IEntityTypeConfiguration<DismissedArticlePair>
+{
+    public void Configure(EntityTypeBuilder<DismissedArticlePair> b)
+    {
+        b.HasOne<Article>().WithMany().HasForeignKey(x => x.FirstArticleId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Article>().WithMany().HasForeignKey(x => x.SecondArticleId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.FirstArticleId, x.SecondArticleId }).IsUnique();
+    }
+}
+
+internal sealed class ArticleAliasConfiguration : IEntityTypeConfiguration<ArticleAlias>
+{
+    public void Configure(EntityTypeBuilder<ArticleAlias> b)
+    {
+        b.Property(x => x.Key).HasMaxLength(200);
+        b.Property(x => x.MerchantKey).HasMaxLength(200);
         b.HasIndex(x => new { x.Key, x.MerchantKey });
     }
 }

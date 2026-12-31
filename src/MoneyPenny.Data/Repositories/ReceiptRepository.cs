@@ -15,13 +15,16 @@ internal sealed class ReceiptRepository(MoneyPennyDbContext db) : IReceiptReposi
         db.ReceiptImages.Where(i => i.ReceiptId == receiptId).OrderBy(i => i.Page).ToListAsync(ct);
 
     public Task<List<Article>> GetArticlesAsync(CancellationToken ct = default) =>
-        db.Articles.OrderBy(a => a.Name).ToListAsync(ct);
+        db.Articles.Include(a => a.Aliases).OrderBy(a => a.Name).ToListAsync(ct);
 
     public Task<Article?> FindArticleAsync(int id, CancellationToken ct = default) =>
-        db.Articles.FirstOrDefaultAsync(a => a.Id == id, ct);
+        db.Articles.Include(a => a.Aliases).FirstOrDefaultAsync(a => a.Id == id, ct);
 
-    public Task<Article?> FindArticleByKeyAsync(string key, string? merchantKey, CancellationToken ct = default) =>
-        db.Articles.FirstOrDefaultAsync(a => a.Key == key && a.MerchantKey == merchantKey, ct);
+    /// <summary>Über den eigenen Schlüssel oder einen übernommenen Bontext; der eigene hat Vorrang.</summary>
+    public async Task<Article?> FindArticleByKeyAsync(string key, string? merchantKey, CancellationToken ct = default) =>
+        await db.Articles.Include(a => a.Aliases).FirstOrDefaultAsync(a => a.Key == key && a.MerchantKey == merchantKey, ct)
+        ?? await db.Articles.Include(a => a.Aliases)
+            .FirstOrDefaultAsync(a => a.Aliases.Any(x => x.Key == key && x.MerchantKey == merchantKey), ct);
 
     public Task<Receipt?> FindByTransactionAsync(int transactionId, CancellationToken ct = default) =>
         db.Receipts.Include(r => r.Items.OrderBy(i => i.Position)).ThenInclude(i => i.Article)
@@ -36,6 +39,9 @@ internal sealed class ReceiptRepository(MoneyPennyDbContext db) : IReceiptReposi
 
     public Task<bool> IsTransactionLinkedAsync(int transactionId, CancellationToken ct = default) =>
         db.Receipts.AnyAsync(r => r.TransactionId == transactionId, ct);
+
+    public Task<List<Receipt>> GetUnlinkedAsync(CancellationToken ct = default) =>
+        db.Receipts.AsNoTracking().Include(r => r.Items).Where(r => r.TransactionId == null).ToListAsync(ct);
 
     public void Add(Receipt receipt) => db.Receipts.Add(receipt);
 
@@ -64,14 +70,24 @@ internal sealed class ReceiptRepository(MoneyPennyDbContext db) : IReceiptReposi
                 .Where(i => i.ArticleId != null && (articleId == null || i.ArticleId == articleId))
                 .Select(i => (Receipt: r, Item: i, Discount: r.DiscountBelow(i))))
             .Select(x => new ArticlePurchase(x.Item.ArticleId!.Value, x.Receipt.Id, x.Receipt.PurchaseDate, x.Receipt.Merchant,
-                x.Item.Amount + x.Discount, x.Item.Quantity, x.Item.UnitPriceOrAmount, x.Discount))
+                x.Item.Amount + x.Discount, x.Item.Quantity, x.Item.UnitPriceOrAmount, x.Discount, x.Receipt.Total))
             .ToList();
     }
 
     public Task<List<ReceiptItem>> GetItemsOfArticleAsync(int articleId, CancellationToken ct = default) =>
         db.ReceiptItems.Where(i => i.ArticleId == articleId).ToListAsync(ct);
 
+    public Task<List<Article>> GetUnusedArticlesAsync(IReadOnlyCollection<int> articleIds, CancellationToken ct = default) =>
+        db.Articles.Include(a => a.Aliases)
+            .Where(a => articleIds.Contains(a.Id) && !db.ReceiptItems.Any(i => i.ArticleId == a.Id))
+            .ToListAsync(ct);
+
     public void RemoveArticle(Article article) => db.Articles.Remove(article);
+
+    public Task<List<DismissedArticlePair>> GetDismissedArticlePairsAsync(CancellationToken ct = default) =>
+        db.DismissedArticlePairs.ToListAsync(ct);
+
+    public void AddDismissedArticlePair(DismissedArticlePair pair) => db.DismissedArticlePairs.Add(pair);
 
     public async Task<HashSet<string>> GetKnownFileHashesAsync(CancellationToken ct = default) =>
         (await db.ReceiptFiles.Select(f => f.Hash).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);

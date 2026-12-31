@@ -147,6 +147,8 @@ public static class ImportPreviewBuilder
     /// Gegenbuchungen von Umbuchungen. Zeilen, deren Gegen-IBAN oder Verwendungszweck ein anderes eigenes Konto nennt, suchen
     /// ihre Gegenbuchung nur dort; fehlt sie, wird eine Gegenbuchung angelegt (<c>counterparts</c>: Zeile → Zielkonto). Die
     /// übrigen Zeilen werden wie bisher allein über Betrag und Datum zugeordnet. Jede vorhandene Buchung wird höchstens einmal vergeben.
+    /// Zeilen, die eine Vormerkung buchen, werden nur Umbuchung, wenn sie ein eigenes Konto nennen – die gebuchte Vormerkung
+    /// wird dann zur Umbuchung.
     /// </summary>
     private static (IReadOnlyDictionary<int, TransferCandidate> Transfers, IReadOnlyDictionary<int, int> Counterparts) MatchTransfers(
         IReadOnlyList<StatementRow> valid, IReadOnlyList<ImportRowStatus> statuses, IReadOnlyDictionary<int, PendingMatch> pendingBookings,
@@ -154,9 +156,10 @@ public static class ImportPreviewBuilder
     {
         var accountId = context.Account.Id;
         var probes = valid.Select((r, i) => (r, i))
-            .Where(x => statuses[x.i] is ImportRowStatus.New or ImportRowStatus.PossibleDuplicate && !pendingBookings.ContainsKey(x.i))
+            .Where(x => statuses[x.i] is ImportRowStatus.New or ImportRowStatus.PossibleDuplicate)
             .Select(x => (Probe: new TransferProbe(x.i, accountId, x.r.BookingDate!.Value, x.r.Amount!.Value),
                 Target: context.TargetDetector?.FindTarget(accountId, x.r.CounterpartyIban, x.r.Purpose, x.r.Amount!.Value)))
+            .Where(p => p.Target is not null || !pendingBookings.ContainsKey(p.Probe.Key))
             .ToList();
 
         var transfers = new Dictionary<int, TransferCandidate>();
@@ -231,7 +234,8 @@ public static class ImportPreviewBuilder
                 context.PendingBookings);
 
     private static PendingSuggestion ToSuggestion(PendingMatch match) =>
-        new(match.Pending.TransactionId, match.Pending.BookingDate, match.Pending.Amount, match.Pending.Counterparty, match.Deviation);
+        new(match.Pending.TransactionId, match.Pending.BookingDate, match.Pending.Amount, match.Pending.Counterparty, match.Deviation,
+            match.Kind == PendingMatchKind.Late);
 
     private static StatementRow Repair(StatementRow row, IReadOnlyCollection<Replacement> replacements) =>
         replacements.Count == 0

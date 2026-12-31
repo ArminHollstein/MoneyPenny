@@ -147,6 +147,37 @@ public class PendingImportIntegrationTests
     }
 
     [Fact]
+    public async Task Undo_KeepsABookingWithReceiptAsPending_AndTheNextImportBooksItAgain()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var giro = await CreateGiroAsync(db);
+        var service = Imports(db);
+        var preview = await PreviewAsync(db, giro);
+        var result = await service.ImportAsync(preview, AcceptDefaults(preview), new ImportOptions(true, true));
+        int bakery;
+        await using (var uow = db.Factory.Create())
+        {
+            bakery = (await Task.WhenAll(result.TransactionIds.Select(id => uow.Transactions.FindAsync(id))))
+                .Single(t => t!.Amount == -20m)!.Id;
+            var receipt = Domain.Receipts.Receipt.Create("Bäckerei Müller", new DateOnly(2026, 11, 3), 20m);
+            receipt.TransactionId = bakery;
+            uow.Receipts.Add(receipt);
+            await uow.SaveChangesAsync();
+        }
+
+        Assert.Equal(new ImportUndoResult(1, 0, 1), await service.UndoAsync(result.BatchId));
+
+        var kept = await FindAsync(db, bakery);
+        Assert.True(kept.IsPending);
+        Assert.Null(kept.ImportHash);
+        await using (var uow = db.Factory.Create())
+        {
+            Assert.True(await uow.Receipts.IsTransactionLinkedAsync(bakery));
+        }
+        Assert.Equal(bakery, (await PreviewAsync(db, giro)).Rows.Single(r => r.Amount == -20m).Pending!.TransactionId);
+    }
+
+    [Fact]
     public async Task Import_WithoutBookingPending_CreatesNewTransactionAndKeepsPending()
     {
         await using var db = await TestDatabase.CreateAsync();

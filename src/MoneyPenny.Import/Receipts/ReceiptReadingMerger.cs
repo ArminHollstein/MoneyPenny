@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MoneyPenny.Application.Receipts;
+using MoneyPenny.Domain.Common;
 
 namespace MoneyPenny.Import.Receipts;
 
@@ -61,7 +62,7 @@ internal static partial class ReceiptReadingMerger
     {
         for (var j = from; j < Math.Min(other.Count, from + SearchWindow); j++)
         {
-            if (Similarity(key, NameKey(other[j])) >= MinSimilarity)
+            if (TextSimilarity.Ratio(key, NameKey(other[j])) >= MinSimilarity)
             {
                 return j;
             }
@@ -86,26 +87,6 @@ internal static partial class ReceiptReadingMerger
 
     private static string NameKey(string line) =>
         new(ReceiptWords.Fold(Name(line)).Where(char.IsLetter).ToArray());
-
-    private static double Similarity(string a, string b) =>
-        b.Length == 0 ? 0 : 1 - (double)Distance(a, b) / Math.Max(a.Length, b.Length);
-
-    /// <summary>Levenshtein-Abstand: Anzahl eingefügter, gelöschter oder ersetzter Buchstaben.</summary>
-    private static int Distance(string a, string b)
-    {
-        var previous = Enumerable.Range(0, b.Length + 1).ToArray();
-        for (var i = 1; i <= a.Length; i++)
-        {
-            var current = new int[b.Length + 1];
-            current[0] = i;
-            for (var j = 1; j <= b.Length; j++)
-            {
-                current[j] = Math.Min(Math.Min(current[j - 1], previous[j]) + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-            }
-            previous = current;
-        }
-        return previous[b.Length];
-    }
 
     [GeneratedRegex(@"\s+-?\s?(?:[0-9oOlI]{1,3},\s?\d{0,2}|\d{1,2})\s*$")]
     private static partial Regex IncompleteAmountAtEnd();

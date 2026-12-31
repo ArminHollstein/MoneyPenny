@@ -105,12 +105,13 @@ public class ReceiptSplitBuilderTests
     private const int Lebensmittel = 1, Drogerie = 2;
 
     [Fact]
-    public void Build_GroupsByCategory_LargestFirst_WithExpenseSign()
+    public void Build_OneLinePerPosition_InReceiptOrder_WithExpenseSign()
     {
         var splits = ReceiptSplitBuilder.Build(
             [new(1.09m, Lebensmittel), new(3.95m, Drogerie), new(2.38m, Lebensmittel), new(0.50m, null)], -7.92m);
 
-        Assert.Equal([new SplitLine(-3.95m, Drogerie), new SplitLine(-3.47m, Lebensmittel), new SplitLine(-0.50m, null)], splits);
+        Assert.Equal([new SplitLine(-1.09m, Lebensmittel), new SplitLine(-3.95m, Drogerie), new SplitLine(-2.38m, Lebensmittel),
+            new SplitLine(-0.50m, null)], splits);
     }
 
     [Fact]
@@ -123,11 +124,30 @@ public class ReceiptSplitBuilderTests
     }
 
     [Fact]
-    public void Build_DepositReturnReducesItsCategory_AndZeroGroupsVanish()
+    public void Build_KeepsDiscountsAndDepositReturnsAsOwnLines_AndDropsZeroPositions()
     {
-        var splits = ReceiptSplitBuilder.Build([new(5m, Lebensmittel), new(-0.25m, Lebensmittel), new(1m, Drogerie), new(-1m, Drogerie)], -4.75m);
+        var splits = ReceiptSplitBuilder.Build([new(5m, Lebensmittel), new(-0.25m, Lebensmittel), new(0m, Drogerie), new(1m, Drogerie)], -5.75m);
 
-        Assert.Equal([new SplitLine(-4.75m, Lebensmittel)], splits);
+        Assert.Equal([new SplitLine(-5m, Lebensmittel), new SplitLine(0.25m, Lebensmittel), new SplitLine(-1m, Drogerie)], splits);
+    }
+
+    [Fact]
+    public void MatchPositions_MapsLinesToPositions_SkippingZeroPositions_AndMarksTheDeviationLine()
+    {
+        decimal[] positions = [5m, 0m, 1m];
+        var splits = ReceiptSplitBuilder.Build(positions.Select(a => new ReceiptLine(a, Lebensmittel)), -7m);
+
+        Assert.Equal([0, 2, null], ReceiptSplitBuilder.MatchPositions(positions, splits, -7m));
+    }
+
+    [Fact]
+    public void MatchPositions_IsNullForSplitsGroupedByCategory()
+    {
+        decimal[] positions = [1m, 2m, 3m];
+        SplitLine[] grouped = [new(-4m, Lebensmittel), new(-2m, Drogerie)];
+
+        Assert.Null(ReceiptSplitBuilder.MatchPositions(positions, grouped, -6m));
+        Assert.Null(ReceiptSplitBuilder.MatchPositions([], [new SplitLine(-6m, null)], -6m));
     }
 
     [Fact]

@@ -141,12 +141,18 @@ public partial class App
                 $"Das Backup ist eingespielt. Der Stand davor ist gesichert unter {restored} (die letzten drei Sicherungen bleiben erhalten).",
                 Explorer.ShowFileAction(restored));
         }
-        if (services.GetRequiredService<Application.Abstractions.IDatabaseSession>().LastUpdateCopy is { } copy)
+        var session = services.GetRequiredService<Application.Abstractions.IDatabaseSession>();
+        if (session.LastUpdateCopy is { } copy)
         {
             Log?.LogInformation("Vor der Datenbankänderung gesichert: {Copy}", copy);
             dialogs.ShowInfo("Datenbank aktualisiert",
                 $"Dieses Update hat die Datenbank angepasst. Der vorherige Stand ist gesichert unter {copy} (die letzten drei Sicherungen bleiben erhalten).",
                 Explorer.ShowFileAction(copy));
+        }
+        if (session.ResplitReceiptBookings > 0)
+        {
+            dialogs.ShowInfo("Kassenbons",
+                $"{session.ResplitReceiptBookings} Buchung(en) mit Kassenbon sind jetzt je Bon-Position aufgeteilt – im Buchungsdialog steht bei jeder Zeile der Artikel.");
         }
     }
 

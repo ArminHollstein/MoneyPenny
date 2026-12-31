@@ -274,6 +274,28 @@ public class InvestmentIntegrationTests
         Assert.Equal(105.5m, (await securities.GetLatestPricesAsync(new DateOnly(2026, 11, 20)))[s.SecurityId].Price);
     }
 
+    [Fact]
+    public async Task PriceUpdate_SkipsSecuritiesWhosePositionsAreClosed()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var s = await CreateAsync(db);
+        var securities = new SecurityService(db.Factory);
+        var dissolved = await securities.SaveAsync(new SecurityDraft(null, "Aufgelöster ETF", "DE0007164600", null, SecurityType.Etf,
+            AssetClass.Equities, DistributionPolicy.Accumulating, "EUR", null));
+        await s.Transactions.SaveAsync(Draft(s, SecurityTransactionType.Buy, "2025-01-02", qty: 2m, price: 100m));
+        await s.Transactions.SaveAsync(new SecurityTransactionDraft(null, s.DepotId, dissolved, SecurityTransactionType.Buy,
+            new DateOnly(2025, 1, 2), 5m, 50m, 0, 0, 0, null, null, null));
+        await s.Transactions.SaveAsync(new SecurityTransactionDraft(null, s.DepotId, dissolved, SecurityTransactionType.Sell,
+            new DateOnly(2025, 6, 2), 5m, 55m, 0, 0, 0, null, null, null));
+        var provider = new FixedPrices("Quelle", (s.SecurityId, 105.5m));
+
+        var result = await new PriceUpdateService(db.Factory, [provider]).UpdateAllAsync();
+
+        Assert.Equal([s.SecurityId], provider.AskedFor);
+        Assert.Equal(1, result.Saved);
+        Assert.Empty(result.NotFound);
+    }
+
     private sealed class FixedHistory(params (string Date, decimal Price)[] days) : IPriceHistoryProvider
     {
         public string Name => "Historie";

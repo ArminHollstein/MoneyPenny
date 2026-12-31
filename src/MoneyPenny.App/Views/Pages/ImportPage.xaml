@@ -288,7 +288,7 @@
                                                       ToolTip="{Binding TransferToolTip}"
                                                       Visibility="{Binding HasTransfer, Converter={StaticResource BoolToVisibility}}" />
                                             <CheckBox IsChecked="{Binding BookPending, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                      ToolTip="Diese Bankbuchung gehört zu einer Vormerkung. Mit Haken wird die Vormerkung gebucht und behält Kategorie, Aufteilung, Notiz und Tags. Ohne Haken wird eine neue Buchung angelegt und die Vormerkung bleibt stehen."
+                                                      ToolTip="{Binding PendingToolTip}"
                                                       Visibility="{Binding HasPending, Converter={StaticResource BoolToVisibility}}">
                                                 <TextBlock Text="{Binding PendingText}" TextWrapping="Wrap" />
                                             </CheckBox>

@@ -227,23 +227,30 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
                 imported++;
                 continue;
             }
-            if (decision.BookPending && row.Pending is { } pending && await TryBookPendingAsync(uow, account.Id, pending.TransactionId, row, batch, ct))
+            Transaction transaction;
+            if (decision.BookPending && row.Pending is { } pending
+                && await TryBookPendingAsync(uow, account.Id, pending.TransactionId, row, batch, ct) is { } booked)
             {
                 bookedPending.Add(pending.TransactionId);
-                imported++;
-                continue;
+                transaction = booked;
             }
-
-            var transaction = CreateTransaction(account.Id, row, decision.CategoryId, batch);
-            uow.Transactions.Add(transaction);
-            created.Add(transaction);
+            else
+            {
+                transaction = CreateTransaction(account.Id, row, decision.CategoryId, batch);
+                uow.Transactions.Add(transaction);
+                created.Add(transaction);
+            }
             imported++;
 
-            if (decision.LinkTransfer && row.Transfer is { } suggestion && await TryLinkAsync(uow, transaction, suggestion, ct))
+            if (!decision.LinkTransfer || transaction.Kind != TransactionKind.Regular)
+            {
+                continue;
+            }
+            if (row.Transfer is { } suggestion && await TryLinkAsync(uow, transaction, suggestion, ct))
             {
                 linked++;
             }
-            else if (decision.LinkTransfer && row.Counterpart is { } target
+            else if (row.Counterpart is { } target
                      && await TryCreateCounterpartAsync(uow, transaction, account, target, batch, ct) is { } counterpart)
             {
                 createdCounterparts.Add((counterpart, target.AccountName));
@@ -321,7 +328,9 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
     /// <summary>
     /// Entfernt alle Buchungen und Abgleiche eines Imports. Gegenbuchungen auf anderen Konten, die beim Import
     /// zu Umbuchungen verknüpft wurden, werden wieder zu normalen Buchungen. Vom Import gebuchte Vormerkungen werden
-    /// wieder zu Vormerkungen im Stand vor dem Import. Berührte Vorsorgeverträge bekommen ihre Wertentwicklung neu berechnet.
+    /// wieder zu Vormerkungen im Stand vor dem Import. Eine Buchung, an der inzwischen ein Kassenbon hängt, wird ebenfalls zur
+    /// Vormerkung statt gelöscht: Der Bon bleibt so bei einer Buchung, und der nächste Import des Auszugs bucht sie wieder.
+    /// Berührte Vorsorgeverträge bekommen ihre Wertentwicklung neu berechnet.
     /// </summary>
     public async Task<ImportUndoResult> UndoAsync(int batchId, CancellationToken ct = default)
     {
@@ -331,7 +340,8 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
         var restorePoints = await uow.Imports.GetPendingRestorePointsAsync(batchId, ct);
         var rules = new CategoryRuleEngine(await uow.Rules.GetAllAsync(ct));
 
-        var completedTransferSides = transactions.Where(t => WasCompletedBy(batch, t)).ToHashSet();
+        var completedTransferSides = transactions.Where(t => !restorePoints.ContainsKey(t.Id) && WasCompletedBy(batch, t)).ToHashSet();
+        var receiptsKept = 0;
         var affectedAccounts = transactions.Select(t => t.AccountId).ToHashSet();
         foreach (var transaction in transactions.Where(t => !completedTransferSides.Contains(t)))
         {
@@ -361,6 +371,13 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
                 DetachFromImport(transaction);
                 continue;
             }
+            if (await uow.Receipts.IsTransactionLinkedAsync(transaction.Id, ct))
+            {
+                DetachFromImport(transaction);
+                transaction.MarkPending();
+                receiptsKept++;
+                continue;
+            }
             uow.Transactions.Remove(transaction);
         }
         foreach (var checkpoint in await uow.Imports.GetBatchCheckpointsAsync(batchId, ct))
@@ -375,7 +392,7 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
             await uow.SaveChangesAsync(ct);
         }
         var restored = transactions.Count(t => restorePoints.ContainsKey(t.Id));
-        return new ImportUndoResult(transactions.Count - restored - completedTransferSides.Count, restored);
+        return new ImportUndoResult(transactions.Count - restored - completedTransferSides.Count - receiptsKept, restored, receiptsKept);
     }
 
     /// <summary>
@@ -445,16 +462,16 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
 
     /// <summary>
     /// Bucht die Vormerkung mit den Bankdaten der Zeile und merkt sich ihren alten Stand für „Import rückgängig“.
-    /// Wurde sie inzwischen gelöscht, wird die Zeile eine neue Buchung (<c>false</c>); wurde sie anderweitig gebucht,
+    /// Wurde sie inzwischen gelöscht, wird die Zeile eine neue Buchung (<c>null</c>); wurde sie anderweitig gebucht,
     /// bricht der Import ab, statt eine Dublette anzulegen.
     /// </summary>
-    private static async Task<bool> TryBookPendingAsync(IUnitOfWork uow, int accountId, int transactionId, ImportPreviewRow row,
+    private static async Task<Transaction?> TryBookPendingAsync(IUnitOfWork uow, int accountId, int transactionId, ImportPreviewRow row,
         ImportBatch batch, CancellationToken ct)
     {
         var pending = await uow.Transactions.FindAsync(transactionId, ct);
         if (pending is null)
         {
-            return false;
+            return null;
         }
         if (!pending.IsPending || pending.AccountId != accountId)
         {
@@ -464,7 +481,7 @@ public sealed class ImportService(IUnitOfWorkFactory uowFactory, IStatementParse
         var snapshot = pending.MarkBooked(new BankBooking(row.BookingDate, row.ValueDate, row.Amount, row.Counterparty, row.CounterpartyIban,
             row.Purpose, row.BookingText, row.Hash, batch));
         uow.Imports.AddPendingRestorePoint(new PendingRestorePoint { TransactionId = pending.Id, ImportBatch = batch, Snapshot = snapshot });
-        return true;
+        return pending;
     }
 
     /// <summary>Beim Rückgängigmachen eines Imports bleiben Buchungen von Depot-Transaktionen erhalten, nur ohne Bankbezug.</summary>

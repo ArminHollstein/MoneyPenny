@@ -47,7 +47,7 @@ public class EditorTemplateTests
                 host.Arrange(new Rect(0, 0, 620, 900));
                 host.UpdateLayout();
 
-                var page = new Views.Pages.ArticlesPage(new ViewModels.ArticlesViewModel(null!, null!, null!, null!));
+                var page = new Views.Pages.ArticlesPage(new ViewModels.ArticlesViewModel(null!, null!, null!, null!, null!, new ViewModels.ReceiptPreviewViewModel(null!, null!, null!), null!, null!) { GroupByCategory = true });
                 page.Measure(new Size(1400, 900));
                 page.Arrange(new Rect(0, 0, 1400, 900));
                 page.UpdateLayout();

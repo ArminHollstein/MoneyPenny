@@ -57,11 +57,13 @@ public class ReceiptIntegrationTests
     }
 
     [Fact]
-    public async Task DeletingTheTransaction_KeepsReceiptUnlinked()
+    public async Task DeletingTheTransaction_DeletesTheReceiptInTheDatabase()
     {
         await using var db = await TestDatabase.CreateAsync();
         var (receiptId, transactionId) = await SaveAsync(db, await CategoryAsync(db, "Gehalt"));
 
+        // Direkt über die Datenbank, ohne Dienst: Auch ein Löschweg, der den Bon nicht kennt (z. B. ein Konto samt Buchungen),
+        // hinterlässt keinen Bon ohne Buchung.
         await using (var uow = db.Factory.Create())
         {
             uow.Transactions.Remove((await uow.Transactions.FindAsync(transactionId))!);
@@ -69,9 +71,8 @@ public class ReceiptIntegrationTests
         }
 
         await using var check = db.Factory.Create();
-        var receipt = (await check.Receipts.FindAsync(receiptId))!;
-        Assert.Null(receipt.TransactionId);
-        Assert.Equal(3, receipt.Items.Count);
+        Assert.Null(await check.Receipts.FindAsync(receiptId));
+        Assert.Empty(await check.Receipts.GetUnlinkedAsync());
     }
 
     [Fact]
